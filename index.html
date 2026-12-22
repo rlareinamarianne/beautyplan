@@ -894,6 +894,11 @@
   .nav-item svg { width: 22px; height: 22px; }
 
   /* Modal / Bottom Sheet */
+  body.modal-open {
+    overflow: hidden;
+    touch-action: none;
+  }
+
   .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -904,6 +909,7 @@
     align-items: flex-end;
     justify-content: center;
     padding: 0;
+    overscroll-behavior: contain;
   }
 
   .modal-backdrop.open { display: flex; }
@@ -924,6 +930,7 @@
     box-shadow: var(--shadow-lg);
     animation: slideUp 0.22s ease;
     padding-bottom: var(--safe-b);
+    touch-action: auto;
   }
 
   @keyframes slideUp {
@@ -962,6 +969,8 @@
     padding: 14px 18px 18px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
   }
 
   /* Form Controls */
@@ -1174,7 +1183,7 @@
 </div>
 
 <!-- Modal Backdrop -->
-<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+<div class="modal-backdrop" id="modalBackdrop">
   <div class="modal-sheet" role="dialog" aria-modal="true">
     <div class="modal-header">
       <h2 id="modalTitle">標題</h2>
@@ -2126,9 +2135,11 @@
     document.getElementById('modalTitle').textContent = title;
     document.getElementById('modalBody').innerHTML = bodyHtml;
     document.getElementById('modalBackdrop').classList.add('open');
+    document.body.classList.add('modal-open');
   }
   window.closeModal = function() {
     document.getElementById('modalBackdrop').classList.remove('open');
+    document.body.classList.remove('modal-open');
   };
 
   function salonDatalistHtml() {
