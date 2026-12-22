@@ -1366,12 +1366,15 @@
       const topupSessions = txs.filter(t => t.type === 'session_topup').reduce((s, t) => s + num(t.sessions), 0);
       const topupPaid = txs.filter(t => t.type === 'session_topup').reduce((s, t) => s + num(t.amount), 0);
       const usedSessions = txs.filter(t => t.type === 'session_use').reduce((s, t) => s + num(t.sessions), 0);
+      const tradeOutSessions = txs.filter(t => t.type === 'trade_out').reduce((s, t) => s + num(t.sessions), 0);
       const extraCost = txs.filter(t => t.type === 'session_use').reduce((s, t) => s + num(t.extraCost), 0);
+      const tradeInAmount = num(plan.tradeInAmount);
 
       const totalSessions = num(plan.initialSessions) + topupSessions;
-      const remainingSessions = Math.round((totalSessions - usedSessions) * 100) / 100;
+      const remainingSessions = Math.round((totalSessions - usedSessions - tradeOutSessions) * 100) / 100;
       const planPaid = num(plan.initialPaid) + topupPaid;
-      const avgUnitCost = totalSessions > 0 ? planPaid / totalSessions : 0;
+      const planValue = planPaid + tradeInAmount;
+      const avgUnitCost = totalSessions > 0 ? planValue / totalSessions : 0;
       const remainingValue = Math.max(0, remainingSessions) * avgUnitCost;
       const consumedValue = Math.max(0, usedSessions) * avgUnitCost + extraCost;
       const pct = totalSessions > 0 ? Math.max(0, Math.min(100, (remainingSessions / totalSessions) * 100)) : 0;
@@ -1380,21 +1383,24 @@
 
       return {
         txs, dLeft, isExpired, isExpiringSoon, isDone, isLow,
-        totalSessions, usedSessions, remainingSessions,
-        planPaid, extraCost, totalSpent: planPaid + extraCost,
+        totalSessions, usedSessions, tradeOutSessions, remainingSessions,
+        planPaid, tradeInAmount, planValue, extraCost, totalSpent: planPaid + extraCost,
         avgUnitCost, remainingValue, consumedValue, pct
       };
     } else {
       const topupPaid = txs.filter(t => t.type === 'vip_topup').reduce((s, t) => s + num(t.paidAmount), 0);
       const topupBonus = txs.filter(t => t.type === 'vip_topup').reduce((s, t) => s + num(t.bonusAmount), 0);
       const deducted = txs.filter(t => t.type === 'vip_spend').reduce((s, t) => s + num(t.amount), 0);
+      const tradeOutAmount = txs.filter(t => t.type === 'trade_out').reduce((s, t) => s + num(t.amount), 0);
       const extraCost = txs.filter(t => t.type === 'vip_spend').reduce((s, t) => s + num(t.extraCost), 0);
+      const tradeInAmount = num(plan.tradeInAmount);
 
       const totalPaid = num(plan.initialPaid) + topupPaid;
       const totalBonus = num(plan.initialBonus) + topupBonus;
-      const totalLoaded = totalPaid + totalBonus;
-      const remainingBalance = Math.round((totalLoaded - deducted) * 100) / 100;
-      const effectiveRatio = totalLoaded > 0 ? totalPaid / totalLoaded : 1;
+      const totalLoaded = totalPaid + tradeInAmount + totalBonus;
+      const remainingBalance = Math.round((totalLoaded - deducted - tradeOutAmount) * 100) / 100;
+      const effectiveCost = totalPaid + tradeInAmount;
+      const effectiveRatio = totalLoaded > 0 ? effectiveCost / totalLoaded : 1;
       const effectiveDiscount = effectiveRatio * 10; // e.g., 8.3折
       const remainingPrincipalValue = Math.max(0, remainingBalance) * effectiveRatio;
       const consumedValue = Math.max(0, deducted) * effectiveRatio + extraCost;
@@ -1404,7 +1410,7 @@
 
       return {
         txs, dLeft, isExpired, isExpiringSoon, isDone, isLow,
-        totalPaid, totalBonus, totalLoaded, deducted, extraCost,
+        totalPaid, tradeInAmount, totalBonus, totalLoaded, deducted, tradeOutAmount, extraCost,
         totalSpent: totalPaid + extraCost,
         remainingBalance, effectiveRatio, effectiveDiscount,
         remainingPrincipalValue, consumedValue, pct
@@ -1980,6 +1986,11 @@
       titleText = `${planLabel} · VIP 增值`;
       amtText = `+${fmtMoney(num(tx.paidAmount) + num(tx.bonusAmount), cur)}`;
       amtCls = 'plus';
+    } else if (tx.type === 'trade_out') {
+      icon = '⇄'; iconCls = 'vip';
+      titleText = `${planLabel} · 折抵轉出`;
+      amtText = p && p.mode === 'session' ? `-${fmtNum(tx.sessions)} 次` : `-${fmtMoney(tx.amount, cur)}`;
+      amtCls = 'minus';
     }
 
     const subParts = [];
@@ -1989,7 +2000,10 @@
     if (tx.type === 'vip_spend' && num(tx.extraCost) > 0) subParts.push(`另付差額 ${fmtMoney(tx.extraCost, cur)}`);
     if (tx.type === 'session_topup' && num(tx.amount) > 0) subParts.push(`付 ${fmtMoney(tx.amount, cur)}`);
     if (tx.type === 'vip_topup') subParts.push(`實付 ${fmtShortNum(tx.paidAmount)}${num(tx.bonusAmount) > 0 ? ` + 送 ${fmtShortNum(tx.bonusAmount)}` : ''}`);
+    if (tx.type === 'trade_out' && num(tx.tradeValue) > 0) subParts.push(`折抵價值 ${fmtMoney(tx.tradeValue, cur)}`);
     if (tx.nextDate) subParts.push(`下次: ${tx.nextDate}`);
+
+    const dateDisplay = (!tx.date || tx.isLegacy) ? '早期紀錄' : tx.date;
 
     return `
       <div class="tx-item">
@@ -2001,10 +2015,10 @@
         </div>
         <div class="tx-right">
           <div class="tx-amt ${amtCls}">${esc(amtText)}</div>
-          <div class="tx-date">${esc(tx.date || '')}</div>
+          <div class="tx-date">${esc(dateDisplay)}</div>
           ${showActions ? `
             <div class="tx-actions">
-              <button type="button" onclick="editTx('${tx.id}')">編輯</button>
+              ${tx.type === 'trade_out' ? '' : `<button type="button" onclick="editTx('${tx.id}')">編輯</button>`}
               <button type="button" class="del" onclick="deleteTx('${tx.id}')">刪除</button>
             </div>
           ` : ''}
@@ -2065,7 +2079,8 @@
           ['session_use', '療程使用'],
           ['vip_spend', 'VIP 扣款'],
           ['session_topup', '療程加次'],
-          ['vip_topup', 'VIP 增值']
+          ['vip_topup', 'VIP 增值'],
+          ['trade_out', '舊案折抵']
         ].map(([v, l]) => `<button type="button" class="pill ${filters.txType === v ? 'active' : ''}" onclick="setTxType('${v}')">${l}</button>`).join('')}
         ${months.length > 0 ? `
           <select class="inline-select" onchange="setTxMonth(this.value)" aria-label="篩選月份">
@@ -2147,10 +2162,10 @@
   }
 
   /* 1. Add / Edit Plan Modal */
-  window.openPlanModal = function(planId = null, defaultMode = 'session') {
+  window.openPlanModal = function(planId = null, defaultMode = 'session', preTradeInPlanId = null) {
     const existing = planId ? state.plans.find(p => p.id === planId) : null;
     const mode = existing ? existing.mode : defaultMode;
-    const salonName = existing ? getSalonName(existing.salonId) : '';
+    const salonName = existing ? getSalonName(existing.salonId) : (preTradeInPlanId ? getSalonName(state.plans.find(x => x.id === preTradeInPlanId)?.salonId) : '');
 
     const html = `
       <form id="planForm" onsubmit="submitPlanForm(event, '${existing ? existing.id : ''}')">
@@ -2222,6 +2237,34 @@
 
         <div class="calc-preview ${mode === 'vip' ? 'vip' : ''}" id="pf_preview"></div>
 
+        ${existing ? '' : `
+          <div id="pf_tradein_wrap" style="background:#F7F9F7;border:1px dashed #C7D4CB;border-radius:12px;padding:11px 12px;margin-bottom:13px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--primary-dark);cursor:pointer;">
+              <input type="checkbox" name="useTradeIn" id="pf_use_tradein" onchange="toggleTradeInSection(this.checked)">
+              使用舊方案折抵金額（不重複計算累計總花費）
+            </label>
+            <div id="pf_tradein_fields" style="display:none;margin-top:10px;">
+              <div class="form-group" style="margin-bottom:9px;">
+                <label class="form-label">選擇欲折抵的舊方案</label>
+                <select class="form-control" name="tradeInPlanId" id="pf_tradein_plan" onchange="onTradeInPlanChange()">
+                  <option value="">— 請選擇舊方案 —</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" id="pf_tradein_qty_label">扣除舊方案數量</label>
+                  <input type="number" step="0.5" min="0" class="form-control" name="tradeInQty" id="pf_tradein_qty" oninput="updateTradeInValueEstimate()">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">實際折抵金額</label>
+                  <input type="number" step="0.01" min="0" class="form-control" name="tradeInAmount" id="pf_tradein_amt" placeholder="0" oninput="updatePlanPreview()">
+                </div>
+              </div>
+              <div class="hint-text" id="pf_tradein_hint">折抵後將自動於舊方案記錄「折抵轉出」，新方案只計實付新現金。</div>
+            </div>
+          </div>
+        `}
+
         <div class="form-group">
           <label class="form-label">有效期限 <span class="opt">(留空代表無期限)</span></label>
           <input type="date" class="form-control" name="expiryDate" value="${esc(existing?.expiryDate || '')}">
@@ -2236,6 +2279,91 @@
       </form>
     `;
     openModal(existing ? '編輯 Plan' : '新增護理方案', html);
+    if (!existing) {
+      populateTradeInSelect(preTradeInPlanId);
+      if (preTradeInPlanId) {
+        const cb = document.getElementById('pf_use_tradein');
+        if (cb) {
+          cb.checked = true;
+          toggleTradeInSection(true);
+        }
+      }
+    }
+    updatePlanPreview();
+  };
+
+  function populateTradeInSelect(selectedId = '') {
+    const sel = document.getElementById('pf_tradein_plan');
+    const wrap = document.getElementById('pf_tradein_wrap');
+    if (!sel || !wrap) return;
+    const candidates = state.plans
+      .map(p => ({ p, m: computePlanMetrics(p) }))
+      .filter(({ m }) => !m.isDone);
+    if (candidates.length === 0) {
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = 'block';
+    sel.innerHTML = `<option value="">— 請選擇舊方案 —</option>` + candidates.map(({ p, m }) => {
+      const rem = p.mode === 'session'
+        ? `剩 ${fmtNum(m.remainingSessions)} 次 · 約 ${fmtMoney(m.remainingValue, p.currency)}`
+        : `餘額 ${fmtMoney(m.remainingBalance, p.currency)}`;
+      return `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)}（${esc(rem)}）</option>`;
+    }).join('');
+    if (selectedId) onTradeInPlanChange();
+  }
+
+  window.toggleTradeInSection = function(checked) {
+    const box = document.getElementById('pf_tradein_fields');
+    if (box) box.style.display = checked ? 'block' : 'none';
+    updatePlanPreview();
+  };
+
+  window.onTradeInPlanChange = function() {
+    const sel = document.getElementById('pf_tradein_plan');
+    const qtyInput = document.getElementById('pf_tradein_qty');
+    const qtyLabel = document.getElementById('pf_tradein_qty_label');
+    const amtInput = document.getElementById('pf_tradein_amt');
+    const curSelect = document.getElementById('pf_currency');
+    if (!sel || !qtyInput || !amtInput) return;
+    const p = state.plans.find(x => x.id === sel.value);
+    if (!p) {
+      qtyInput.value = '';
+      amtInput.value = '';
+      updatePlanPreview();
+      return;
+    }
+    const m = computePlanMetrics(p);
+    if (curSelect) curSelect.value = p.currency;
+    if (p.mode === 'session') {
+      qtyLabel.textContent = '扣除舊療程次數';
+      qtyInput.step = '0.5';
+      qtyInput.max = m.remainingSessions;
+      qtyInput.value = m.remainingSessions;
+      amtInput.value = Math.round(m.remainingValue * 100) / 100;
+    } else {
+      qtyLabel.textContent = `扣除舊 VIP 餘額 (${p.currency})`;
+      qtyInput.step = '0.01';
+      qtyInput.max = m.remainingBalance;
+      qtyInput.value = m.remainingBalance;
+      amtInput.value = Math.round(m.remainingBalance * 100) / 100;
+    }
+    updatePlanPreview();
+  };
+
+  window.updateTradeInValueEstimate = function() {
+    const sel = document.getElementById('pf_tradein_plan');
+    const qty = num(document.getElementById('pf_tradein_qty')?.value);
+    const amtInput = document.getElementById('pf_tradein_amt');
+    if (!sel || !amtInput) return;
+    const p = state.plans.find(x => x.id === sel.value);
+    if (!p) return;
+    const m = computePlanMetrics(p);
+    if (p.mode === 'session') {
+      amtInput.value = Math.round(qty * m.avgUnitCost * 100) / 100;
+    } else {
+      amtInput.value = Math.round(qty * 100) / 100;
+    }
     updatePlanPreview();
   };
 
@@ -2259,17 +2387,26 @@
     const cur = document.getElementById('pf_currency')?.value || 'MOP';
     const preview = document.getElementById('pf_preview');
     if (!preview) return;
+    const useTradeIn = Boolean(document.getElementById('pf_use_tradein')?.checked);
+    const tradeInAmt = useTradeIn ? Math.max(0, num(document.getElementById('pf_tradein_amt')?.value)) : 0;
+
     if (mode === 'session') {
       const s = num(document.getElementById('pf_sessions')?.value);
       const p = num(document.getElementById('pf_session_paid')?.value);
-      const avg = s > 0 ? p / s : 0;
-      preview.innerHTML = `<span>總投入：<strong>${fmtMoney(p, cur)}</strong></span><span>平均單次：<strong>${fmtMoney(avg, cur)}/次</strong></span>`;
+      const val = p + tradeInAmt;
+      const avg = s > 0 ? val / s : 0;
+      preview.innerHTML = tradeInAmt > 0
+        ? `<span>實付 <strong>${fmtMoney(p, cur)}</strong> ＋ 折抵 <strong>${fmtShortNum(tradeInAmt)}</strong></span><span>平均單次：<strong>${fmtMoney(avg, cur)}/次</strong></span>`
+        : `<span>總投入：<strong>${fmtMoney(p, cur)}</strong></span><span>平均單次：<strong>${fmtMoney(avg, cur)}/次</strong></span>`;
     } else {
       const p = num(document.getElementById('pf_vip_paid')?.value);
       const b = num(document.getElementById('pf_vip_bonus')?.value);
-      const total = p + b;
-      const ratio = total > 0 ? (p / total) * 10 : 10;
-      preview.innerHTML = `<span>初始總餘額：<strong>${fmtMoney(total, cur)}</strong></span><span>實際折數：<strong>${total > 0 ? ratio.toFixed(2).replace(/\.00$/, '') : 10} 折</strong></span>`;
+      const total = p + tradeInAmt + b;
+      const effectiveCost = p + tradeInAmt;
+      const ratio = total > 0 ? (effectiveCost / total) * 10 : 10;
+      preview.innerHTML = tradeInAmt > 0
+        ? `<span>總額 <strong>${fmtMoney(total, cur)}</strong>（含折抵 ${fmtShortNum(tradeInAmt)}）</span><span>實際折數：<strong>${total > 0 ? ratio.toFixed(2).replace(/\.00$/, '') : 10} 折</strong></span>`
+        : `<span>初始總餘額：<strong>${fmtMoney(total, cur)}</strong></span><span>實際折數：<strong>${total > 0 ? ratio.toFixed(2).replace(/\.00$/, '') : 10} 折</strong></span>`;
     }
   };
 
@@ -2304,8 +2441,34 @@
       if (idx !== -1) state.plans[idx] = { ...state.plans[idx], ...data };
       showToast('已更新 Plan');
     } else {
+      const useTradeIn = f.get('useTradeIn') === 'on';
+      const oldPlanId = f.get('tradeInPlanId') || '';
+      const oldPlan = useTradeIn && oldPlanId ? state.plans.find(x => x.id === oldPlanId) : null;
+      const tradeInQty = oldPlan ? Math.max(0, num(f.get('tradeInQty'), 0)) : 0;
+      const tradeInAmt = oldPlan ? Math.max(0, num(f.get('tradeInAmount'), 0)) : 0;
+
+      if (oldPlan && (tradeInQty > 0 || tradeInAmt > 0)) {
+        data.tradeInAmount = tradeInAmt;
+        data.tradeInFromPlanId = oldPlan.id;
+        data.tradeInFromPlanName = oldPlan.name;
+
+        state.transactions.unshift({
+          id: uid('tx'),
+          planId: oldPlan.id,
+          type: 'trade_out',
+          date: data.purchaseDate,
+          sessions: oldPlan.mode === 'session' ? tradeInQty : 0,
+          amount: oldPlan.mode === 'vip' ? tradeInQty : 0,
+          tradeValue: tradeInAmt,
+          targetPlanId: data.id,
+          targetPlanName: data.name,
+          note: `折抵升級至「${data.name}」`,
+          createdAt: new Date().toISOString()
+        });
+      }
+
       state.plans.unshift(data);
-      showToast('已建立新 Plan');
+      showToast(oldPlan ? '已建立新方案並完成舊方案折抵' : '已建立新 Plan');
       switchTab(mode === 'session' ? 'session' : 'vip');
     }
     closeModal();
@@ -2313,11 +2476,38 @@
   };
 
   /* 2. Session Use Modal */
+  window.toggleLegacyDate = function(inputId, isLegacy) {
+    const el = document.getElementById(inputId);
+    if (!el) return;
+    el.disabled = isLegacy;
+    el.required = !isLegacy;
+    if (isLegacy) el.value = '';
+    else if (!el.value) el.value = todayStr();
+  };
+
+  window.calcSessionsFromAmount = function(avgUnitCost) {
+    const amt = num(document.getElementById('su_amount_helper')?.value);
+    const sInput = document.getElementById('su_sessions');
+    if (!sInput || avgUnitCost <= 0 || amt <= 0) return;
+    const est = Math.round((amt / avgUnitCost) * 2) / 2;
+    sInput.value = Math.max(0.5, est);
+  };
+
+  window.calcAmountFromSessions = function(avgUnitCost) {
+    const s = num(document.getElementById('su_sessions')?.value);
+    const aInput = document.getElementById('su_amount_helper');
+    if (!aInput || avgUnitCost <= 0 || s <= 0) return;
+    aInput.value = Math.round(s * avgUnitCost * 100) / 100;
+  };
+
   window.openSessionUseModal = function(planId, editTxId = null) {
     const p = state.plans.find(x => x.id === planId);
     if (!p) return;
     const m = computePlanMetrics(p);
     const tx = editTxId ? state.transactions.find(t => t.id === editTxId) : null;
+    const isLegacy = Boolean(tx?.isLegacy);
+    const initSessions = tx?.sessions ?? 1;
+    const initAmt = m.avgUnitCost > 0 ? Math.round(num(initSessions) * m.avgUnitCost * 100) / 100 : '';
 
     const html = `
       <form onsubmit="submitSessionUse(event, '${p.id}', '${tx ? tx.id : ''}')">
@@ -2327,14 +2517,24 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">日期 *</label>
-            <input type="date" class="form-control" name="date" required value="${esc(tx?.date || todayStr())}">
+            <label class="form-label">日期</label>
+            <input type="date" class="form-control" name="date" id="su_date" ${isLegacy ? 'disabled' : 'required'} value="${esc(isLegacy ? '' : (tx?.date || todayStr()))}">
+            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--text-muted);cursor:pointer;">
+              <input type="checkbox" name="isLegacy" ${isLegacy ? 'checked' : ''} onchange="toggleLegacyDate('su_date', this.checked)">
+              日期不詳（早期補錄）
+            </label>
           </div>
           <div class="form-group">
             <label class="form-label">扣除次數 *</label>
-            <input type="number" step="0.5" min="0.5" class="form-control" name="sessions" required value="${esc(tx?.sessions ?? 1)}">
+            <input type="number" step="0.5" min="0.5" class="form-control" name="sessions" id="su_sessions" required value="${esc(initSessions)}" oninput="calcAmountFromSessions(${m.avgUnitCost})">
           </div>
         </div>
+        ${m.avgUnitCost > 0 ? `
+          <div class="form-group" style="background:#F6F8F6;border:1px dashed var(--border);border-radius:10px;padding:9px 11px;">
+            <label class="form-label" style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">對應已用金額（平均單次 ${fmtMoney(m.avgUnitCost, p.currency)}，改次數或改金額均可雙向換算）</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="su_amount_helper" value="${esc(initAmt)}" placeholder="輸入已知已用金額，自動換算次數" oninput="calcSessionsFromAmount(${m.avgUnitCost})">
+          </div>
+        ` : ''}
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">額外加購金額 <span class="opt">(${p.currency})</span></label>
@@ -2362,11 +2562,13 @@
   window.submitSessionUse = function(e, planId, editTxId) {
     e.preventDefault();
     const f = new FormData(e.target);
+    const isLegacy = f.get('isLegacy') === 'on';
     const data = {
       id: editTxId || uid('tx'),
       planId,
       type: 'session_use',
-      date: f.get('date') || todayStr(),
+      date: isLegacy ? '' : (f.get('date') || todayStr()),
+      isLegacy,
       sessions: Math.max(0.5, num(f.get('sessions'), 1)),
       extraCost: Math.max(0, num(f.get('extraCost'), 0)),
       beautician: (f.get('beautician') || '').trim(),
@@ -2403,8 +2605,12 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">日期 *</label>
-            <input type="date" class="form-control" name="date" required value="${esc(tx?.date || todayStr())}">
+            <label class="form-label">日期</label>
+            <input type="date" class="form-control" name="date" id="vs_date" ${tx?.isLegacy ? 'disabled' : 'required'} value="${esc(tx?.isLegacy ? '' : (tx?.date || todayStr()))}">
+            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--text-muted);cursor:pointer;">
+              <input type="checkbox" name="isLegacy" ${tx?.isLegacy ? 'checked' : ''} onchange="toggleLegacyDate('vs_date', this.checked)">
+              日期不詳（早期補錄）
+            </label>
           </div>
           <div class="form-group">
             <label class="form-label">所做項目 *</label>
@@ -2495,11 +2701,13 @@
   window.submitVipSpend = function(e, planId, editTxId) {
     e.preventDefault();
     const f = new FormData(e.target);
+    const isLegacy = f.get('isLegacy') === 'on';
     const data = {
       id: editTxId || uid('tx'),
       planId,
       type: 'vip_spend',
-      date: f.get('date') || todayStr(),
+      date: isLegacy ? '' : (f.get('date') || todayStr()),
+      isLegacy,
       itemName: (f.get('itemName') || '').trim(),
       amount: Math.max(0, num(f.get('amount'), 0)),
       extraCost: Math.max(0, num(f.get('extraCost'), 0)),
@@ -2658,14 +2866,22 @@
       </div>
     `;
 
+    const tradeInInfo = m.tradeInAmount > 0 ? `<div class="guide-box" style="margin-bottom:12px;"><strong>舊方案折抵來源：</strong>${esc(p.tradeInFromPlanName || '舊方案')}（折抵 ${fmtMoney(m.tradeInAmount, p.currency)}，不重複計入累計總花費）</div>` : '';
+    const tradeOutBtn = !m.isDone
+      ? `<button type="button" class="btn ${p.mode === 'vip' ? 'btn-soft-vip' : 'btn-soft'} btn-block" style="margin-bottom:10px;" onclick="openPlanModal(null, '${p.mode}', '${p.id}')">以此方案抵扣升級新方案</button>`
+      : '';
+
     const html = `
       <div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;">
         <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
         <span class="badge ${p.mode === 'vip' ? 'vip' : ''}">${p.mode === 'vip' ? 'VIP 扣款模式' : '療程模式'}</span>
+        ${m.tradeInAmount > 0 ? `<span class="badge warn">含舊案折抵 ${fmtShortNum(m.tradeInAmount)}</span>` : ''}
         ${expiryBadge(m, p.expiryDate)}
       </div>
       ${summaryHtml}
+      ${tradeInInfo}
       ${p.note ? `<div class="guide-box" style="margin-bottom:12px;"><strong>備註：</strong>${esc(p.note)}</div>` : ''}
+      ${tradeOutBtn}
       <div class="btn-grid-2" style="margin-top:0;margin-bottom:14px;">
         <button type="button" class="btn btn-outline" onclick="openPlanModal('${p.id}')">編輯 Plan</button>
         <button type="button" class="btn btn-danger" onclick="deletePlan('${p.id}')">刪除 Plan</button>
@@ -2680,7 +2896,7 @@
 
   window.editTx = function(txId) {
     const tx = state.transactions.find(t => t.id === txId);
-    if (!tx) return;
+    if (!tx || tx.type === 'trade_out') return;
     if (tx.type === 'session_use') openSessionUseModal(tx.planId, tx.id);
     else if (tx.type === 'vip_spend') openVipSpendModal(tx.planId, tx.id);
     else openTopupModal(tx.planId, tx.id);
