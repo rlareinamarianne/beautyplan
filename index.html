@@ -1,0 +1,3097 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="My Beauty Diary">
+<meta name="theme-color" content="#5E7F6B">
+<title>My Beauty Diary — 美容護理方案記錄</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235E7F6B'/%3E%3Cpath d='M32 14c-6 10-14 14-14 24a14 14 0 0 0 28 0c0-10-8-14-14-24z' fill='%23F4F7F4' opacity='0.92'/%3E%3Ccircle cx='32' cy='40' r='5' fill='%235E7F6B'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F3F6F3;
+    --surface: #FFFFFF;
+    --surface-soft: #EBF1EC;
+    --primary: #5E7F6B;
+    --primary-dark: #425D4D;
+    --primary-light: #DCE7DF;
+    --accent: #B88E65;
+    --accent-soft: #F6EFE6;
+    --accent-dark: #8C6640;
+    --extra: #7B8FA1;
+    --extra-soft: #EBF0F4;
+    --danger: #C86B61;
+    --danger-soft: #FAECEA;
+    --warning: #C99442;
+    --warning-soft: #FCF4E6;
+    --text: #27332C;
+    --text-muted: #65746B;
+    --text-light: #8B9890;
+    --border: #E0E7E2;
+    --shadow: 0 4px 16px rgba(45, 65, 53, 0.06);
+    --shadow-lg: 0 10px 30px rgba(45, 65, 53, 0.14);
+    --radius: 16px;
+    --radius-sm: 11px;
+    --nav-h: 68px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  button, input, select, textarea {
+    font-family: inherit;
+    font-size: 15px;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    background: none;
+    padding: 0;
+  }
+
+  .app-shell {
+    max-width: 600px;
+    margin: 0 auto;
+    min-height: 100vh;
+    position: relative;
+    padding-bottom: calc(var(--nav-h) + var(--safe-b) + 24px);
+  }
+
+  /* Header */
+  .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(243, 246, 243, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding: calc(12px + var(--safe-t)) 16px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid rgba(224, 231, 226, 0.7);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(94, 127, 107, 0.28);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .cloud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    box-shadow: 0 2px 6px rgba(45,65,53,0.04);
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+
+  .cloud-pill:active { transform: scale(0.96); }
+
+  .cloud-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-light);
+    flex-shrink: 0;
+  }
+
+  .cloud-pill.synced .cloud-dot { background: #4F9A6E; }
+  .cloud-pill.synced { color: var(--primary-dark); border-color: #C7DACD; background: #EEF5F0; }
+  .cloud-pill.syncing .cloud-dot { background: var(--warning); animation: pulse 1s infinite; }
+  .cloud-pill.error .cloud-dot { background: var(--danger); }
+  .cloud-pill.error { color: var(--danger); border-color: #ECCBC7; background: var(--danger-soft); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+  }
+
+  .add-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: var(--primary);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(94, 127, 107, 0.28);
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+
+  .add-btn:active { transform: scale(0.94); background: var(--primary-dark); }
+
+  /* Main Container */
+  main {
+    padding: 14px 16px 12px;
+  }
+
+  .tab-pane {
+    display: none;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .tab-pane.active {
+    display: block;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Hero Spending Card */
+  .hero-card {
+    background: linear-gradient(140deg, #547561 0%, #3E5A49 100%);
+    color: #F6F9F6;
+    border-radius: 20px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 8px 24px rgba(62, 90, 73, 0.24);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .hero-card::after {
+    content: "";
+    position: absolute;
+    right: -36px;
+    top: -40px;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+  }
+
+  .hero-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .hero-label {
+    font-size: 13px;
+    opacity: 0.88;
+    font-weight: 500;
+  }
+
+  .currency-toggle {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .hero-amount {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+    margin-bottom: 4px;
+    word-break: break-word;
+  }
+
+  .hero-subnote {
+    font-size: 12px;
+    opacity: 0.8;
+    margin-bottom: 14px;
+    min-height: 16px;
+  }
+
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .hero-stat-label {
+    font-size: 11px;
+    opacity: 0.78;
+    margin-bottom: 2px;
+  }
+
+  .hero-stat-val {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  /* Alert Strip */
+  .alert-box {
+    background: var(--warning-soft);
+    border: 1px solid #EBD7B4;
+    border-radius: var(--radius-sm);
+    padding: 11px 13px;
+    margin-bottom: 14px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .alert-box.danger {
+    background: var(--danger-soft);
+    border-color: #EBC8C4;
+  }
+
+  .alert-icon {
+    font-size: 17px;
+    line-height: 1.3;
+    flex-shrink: 0;
+  }
+
+  .alert-content {
+    font-size: 13px;
+    color: #5E4520;
+    flex: 1;
+  }
+
+  .alert-box.danger .alert-content {
+    color: #7D362F;
+  }
+
+  .alert-title {
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  .alert-list {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 12.5px;
+  }
+
+  /* Section & Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 15px;
+    box-shadow: var(--shadow);
+    margin-bottom: 14px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16px 0 10px;
+    gap: 8px;
+  }
+
+  .section-head:first-child { margin-top: 2px; }
+
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .section-link {
+    font-size: 13px;
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  /* Breakdown Chart */
+  .breakdown-grid {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .donut-wrap {
+    width: 112px;
+    height: 112px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .donut-wrap svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .donut-center span {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .donut-center strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .legend-list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .legend-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    color: var(--text-muted);
+  }
+
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .legend-val {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* Salon bars */
+  .salon-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .salon-bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .salon-bar-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    gap: 8px;
+  }
+
+  .salon-bar-name {
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .salon-bar-amt {
+    color: var(--text-muted);
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .bar-track {
+    height: 7px;
+    background: var(--surface-soft);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary);
+    transition: width 0.35s ease;
+  }
+
+  .bar-fill.vip { background: var(--accent); }
+  .bar-fill.extra { background: var(--extra); }
+
+  /* Filter Pills */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .filter-bar::-webkit-scrollbar { display: none; }
+
+  .pill {
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .pill.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  .pill.vip-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .inline-select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    color: var(--text);
+    max-width: 160px;
+  }
+
+  /* Plan Cards */
+  .plan-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 15px;
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .plan-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--primary);
+  }
+
+  .plan-card.vip::before { background: var(--accent); }
+  .plan-card.done { opacity: 0.72; }
+  .plan-card.expired::before { background: var(--danger); }
+
+  .plan-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .plan-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 5px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--surface-soft);
+    color: var(--primary-dark);
+  }
+
+  .badge.vip { background: var(--accent-soft); color: var(--accent-dark); }
+  .badge.salon { background: #EEF0EE; color: var(--text-muted); }
+  .badge.warn { background: var(--warning-soft); color: #9A6C23; }
+  .badge.danger { background: var(--danger-soft); color: var(--danger); }
+  .badge.done { background: #E9ECEA; color: var(--text-muted); }
+
+  .plan-name {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .plan-main-num {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .plan-big {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    line-height: 1.15;
+  }
+
+  .plan-card.vip .plan-big { color: var(--accent-dark); }
+
+  .plan-big-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .progress-wrap {
+    margin: 8px 0 10px;
+  }
+
+  .progress-track {
+    height: 8px;
+    background: var(--surface-soft);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .plan-card.vip .progress-track { background: #F1EAE0; }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #6E917C, #50705D);
+    transition: width 0.35s ease;
+  }
+
+  .plan-card.vip .progress-fill {
+    background: linear-gradient(90deg, #CAA177, #A87D52);
+  }
+
+  .plan-card.expired .progress-fill { background: var(--danger); }
+
+  .plan-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    background: #F8FAF8;
+    border-radius: 10px;
+    padding: 9px 10px;
+    margin-bottom: 11px;
+  }
+
+  .plan-card.vip .plan-meta-grid { background: #FAF7F2; }
+
+  .meta-label {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-bottom: 1px;
+  }
+
+  .meta-val {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .plan-actions {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 0.8fr;
+    gap: 7px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+    font-weight: 600;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+    min-height: 40px;
+  }
+
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-vip { background: var(--accent); color: #fff; }
+  .btn-soft { background: var(--surface-soft); color: var(--primary-dark); }
+  .btn-soft-vip { background: var(--accent-soft); color: var(--accent-dark); }
+  .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+  .btn-danger { background: var(--danger-soft); color: var(--danger); }
+  .btn-danger-solid { background: var(--danger); color: #fff; }
+  .btn-block { width: 100%; }
+  .btn-sm { padding: 7px 11px; min-height: 34px; font-size: 12.5px; }
+
+  /* Quick List on Dashboard */
+  .quick-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .quick-item:last-child { border-bottom: none; padding-bottom: 2px; }
+  .quick-item:first-child { padding-top: 2px; }
+
+  .quick-info { min-width: 0; flex: 1; }
+  .quick-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .quick-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Transaction List */
+  .tx-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .tx-item:last-child { border-bottom: none; padding-bottom: 2px; }
+  .tx-item:first-child { padding-top: 2px; }
+
+  .tx-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 15px;
+    background: var(--surface-soft);
+    color: var(--primary-dark);
+  }
+
+  .tx-icon.vip { background: var(--accent-soft); color: var(--accent-dark); }
+  .tx-icon.topup { background: #E9F3EC; color: #3E7855; }
+
+  .tx-body { flex: 1; min-width: 0; }
+  .tx-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .tx-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .tx-note {
+    font-size: 12px;
+    color: var(--text-light);
+    margin-top: 2px;
+  }
+  .tx-right {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .tx-amt {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .tx-amt.plus { color: #3F825A; }
+  .tx-amt.minus { color: var(--accent-dark); }
+  .tx-date {
+    font-size: 11.5px;
+    color: var(--text-light);
+    margin-top: 1px;
+  }
+  .tx-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+  .tx-actions button {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    padding: 2px 4px;
+  }
+  .tx-actions button.del { color: var(--danger); }
+
+  /* Search & Filter Inputs */
+  .search-input {
+    width: 100%;
+    padding: 10px 13px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    outline: none;
+    margin-bottom: 10px;
+  }
+  .search-input:focus { border-color: var(--primary); }
+
+  /* Settings Rows */
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .setting-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .setting-row:first-child { padding-top: 2px; }
+  .setting-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .setting-desc { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+
+  .btn-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    margin-top: 10px;
+  }
+
+  /* Empty State */
+  .empty-state {
+    text-align: center;
+    padding: 30px 18px;
+    background: var(--surface);
+    border: 1px dashed #CAD4CD;
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+  .empty-emoji { font-size: 32px; margin-bottom: 6px; }
+  .empty-title { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .empty-desc { font-size: 13px; margin-bottom: 14px; }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    width: 100%;
+    max-width: 600px;
+    height: calc(var(--nav-h) + var(--safe-b));
+    padding-bottom: var(--safe-b);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    z-index: 50;
+  }
+
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--text-light);
+    font-size: 11px;
+    font-weight: 500;
+    transition: color 0.15s ease;
+  }
+
+  .nav-item.active {
+    color: var(--primary-dark);
+    font-weight: 700;
+  }
+
+  .nav-item svg { width: 22px; height: 22px; }
+
+  /* Modal / Bottom Sheet */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(28, 38, 32, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 100;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  @media (min-width: 640px) {
+    .modal-backdrop { align-items: center; padding: 16px; }
+    .modal-sheet { border-radius: 20px !important; max-height: 88vh !important; }
+  }
+
+  .modal-sheet {
+    width: 100%;
+    max-width: 560px;
+    max-height: 92vh;
+    background: var(--surface);
+    border-radius: 22px 22px 0 0;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-lg);
+    animation: slideUp 0.22s ease;
+    padding-bottom: var(--safe-b);
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(24px); opacity: 0.6; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .modal-header h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .close-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--surface-soft);
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .modal-body {
+    padding: 14px 18px 18px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Form Controls */
+  .form-group { margin-bottom: 13px; }
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 5px;
+  }
+  .form-label .opt {
+    font-weight: 400;
+    color: var(--text-light);
+    font-size: 11.5px;
+  }
+  .form-control {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #FAFBF9;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .form-control:focus {
+    border-color: var(--primary);
+    background: #fff;
+  }
+  textarea.form-control { resize: vertical; min-height: 66px; }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--surface-soft);
+    padding: 4px;
+    border-radius: 12px;
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+
+  .seg-btn {
+    padding: 9px 10px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+  }
+
+  .seg-btn.active {
+    background: var(--surface);
+    color: var(--primary-dark);
+    box-shadow: 0 2px 6px rgba(45,65,53,0.08);
+  }
+
+  .seg-btn.vip.active { color: var(--accent-dark); }
+
+  .calc-preview {
+    background: var(--surface-soft);
+    border-radius: 11px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--primary-dark);
+    margin-bottom: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .calc-preview.vip { background: var(--accent-soft); color: var(--accent-dark); }
+  .calc-preview.warn { background: var(--warning-soft); color: #8A5D16; }
+
+  .guide-box {
+    background: #F6F8F6;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 11px 13px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-bottom: 13px;
+    line-height: 1.6;
+  }
+  .guide-box ol { margin: 6px 0 0; padding-left: 18px; }
+  .guide-box code {
+    background: #E5ECE7;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    color: var(--primary-dark);
+  }
+
+  /* Switch */
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 25px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    background: #CFD8D2;
+    border-radius: 999px;
+    transition: 0.2s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 19px;
+    height: 19px;
+    left: 3px;
+    bottom: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+  }
+  .switch input:checked + .slider { background: var(--primary); }
+  .switch input:checked + .slider::before { transform: translateX(19px); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--nav-h) + var(--safe-b) + 16px);
+    transform: translateX(-50%) translateY(16px);
+    background: #2C3A32;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 200;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .hint-text { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+        </svg>
+      </div>
+      <h1>My Beauty Diary</h1>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="cloud-pill" id="cloudPill" onclick="openCloudModal()">
+        <span class="cloud-dot"></span>
+        <span id="cloudPillText">本地儲存</span>
+      </button>
+      <button type="button" class="add-btn" onclick="openPlanModal()" aria-label="新增 Plan">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Dashboard Tab -->
+    <section id="tab-dashboard" class="tab-pane active"></section>
+    <!-- Session Plans Tab -->
+    <section id="tab-session" class="tab-pane"></section>
+    <!-- VIP Balance Plans Tab -->
+    <section id="tab-vip" class="tab-pane"></section>
+    <!-- Ledger & Cloud Tab -->
+    <section id="tab-records" class="tab-pane"></section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="主導覽">
+    <button type="button" class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>總覽</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="session" onclick="switchTab('session')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/></svg>
+      <span>療程模式</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="vip" onclick="switchTab('vip')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+      <span>VIP 扣款</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="records" onclick="switchTab('records')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      <span>紀錄與雲端</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Modal Backdrop -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal-sheet" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h2 id="modalTitle">標題</h2>
+      <button type="button" class="close-btn" onclick="closeModal()" aria-label="關閉">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- Hidden File Input for Import -->
+<input type="file" id="importFileInput" accept=".json,application/json" style="display:none" onchange="handleImportFile(event)">
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'beauty_plan_tracker_v1';
+  const CLOUD_KEY = 'beauty_plan_tracker_cloud_v1';
+
+  const CURRENCIES = ['MOP', 'HKD', 'CNY'];
+
+  const defaultState = () => ({
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    settings: {
+      displayCurrency: 'MOP',
+      expiryWarnDays: 30
+    },
+    salons: [],
+    plans: [],
+    transactions: []
+  });
+
+  const defaultCloud = () => ({
+    autoSync: true,
+    lastSyncedAt: ''
+  });
+
+  let state = loadState();
+  let cloud = loadCloud();
+  let activeTab = 'dashboard';
+  let filters = {
+    sessionStatus: 'active',
+    sessionSalon: 'all',
+    vipStatus: 'active',
+    vipSalon: 'all',
+    txSearch: '',
+    txType: 'all',
+    txMonth: 'all'
+  };
+  let syncTimer = null;
+  let syncStatus = 'local';
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultState(),
+        ...parsed,
+        settings: { ...defaultState().settings, ...(parsed.settings || {}) },
+        salons: Array.isArray(parsed.salons) ? parsed.salons : [],
+        plans: Array.isArray(parsed.plans) ? parsed.plans : [],
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+      };
+    } catch {
+      return defaultState();
+    }
+  }
+
+  function loadCloud() {
+    try {
+      const raw = localStorage.getItem(CLOUD_KEY);
+      if (!raw) return defaultCloud();
+      return { ...defaultCloud(), ...JSON.parse(raw) };
+    } catch {
+      return defaultCloud();
+    }
+  }
+
+  function saveState(skipCloud = false) {
+    state.updatedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      showToast('本地儲存空間已滿，建議匯出備份');
+    }
+    if (!skipCloud && cloud.autoSync && currentUser) {
+      scheduleCloudPush();
+    }
+    renderAll();
+  }
+
+  function saveCloud() {
+    localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud));
+    updateCloudPill();
+  }
+
+  function uid(prefix = 'id') {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function todayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function num(v, fallback = 0) {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function fmtMoney(amount, currency = state.settings.displayCurrency) {
+    const val = Math.round(num(amount) * 100) / 100;
+    const isInt = Math.abs(val - Math.round(val)) < 0.005;
+    const formatted = val.toLocaleString('en-US', {
+      minimumFractionDigits: isInt ? 0 : 2,
+      maximumFractionDigits: isInt ? 0 : 2
+    });
+    return `${currency} ${formatted}`;
+  }
+
+  function fmtShortNum(amount) {
+    const val = Math.round(num(amount));
+    return val.toLocaleString('en-US');
+  }
+
+  function fmtNum(v) {
+    const n = Math.round(num(v) * 100) / 100;
+    return Number.isInteger(n) ? String(n) : String(n);
+  }
+
+  function daysUntil(dateStr) {
+    if (!dateStr) return null;
+    const target = new Date(`${dateStr}T23:59:59`);
+    const now = new Date();
+    const diff = target - now;
+    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  }
+
+  function getSalonName(salonId) {
+    const s = state.salons.find(x => x.id === salonId);
+    return s ? s.name : '未分類店家';
+  }
+
+  function ensureSalonByName(name) {
+    const trimmed = (name || '').trim();
+    if (!trimmed) return '';
+    const existing = state.salons.find(s => s.name.toLowerCase() === trimmed.toLowerCase());
+    if (existing) return existing.id;
+    const newSalon = { id: uid('sal'), name: trimmed };
+    state.salons.push(newSalon);
+    return newSalon.id;
+  }
+
+  /* Dynamic Plan Calculation (Single Source of Truth) */
+  function computePlanMetrics(plan) {
+    const txs = state.transactions.filter(t => t.planId === plan.id);
+    const dLeft = daysUntil(plan.expiryDate);
+    const isExpired = dLeft !== null && dLeft < 0;
+    const isExpiringSoon = dLeft !== null && dLeft >= 0 && dLeft <= num(state.settings.expiryWarnDays, 30);
+
+    if (plan.mode === 'session') {
+      const topupSessions = txs.filter(t => t.type === 'session_topup').reduce((s, t) => s + num(t.sessions), 0);
+      const topupPaid = txs.filter(t => t.type === 'session_topup').reduce((s, t) => s + num(t.amount), 0);
+      const usedSessions = txs.filter(t => t.type === 'session_use').reduce((s, t) => s + num(t.sessions), 0);
+      const extraCost = txs.filter(t => t.type === 'session_use').reduce((s, t) => s + num(t.extraCost), 0);
+
+      const totalSessions = num(plan.initialSessions) + topupSessions;
+      const remainingSessions = Math.round((totalSessions - usedSessions) * 100) / 100;
+      const planPaid = num(plan.initialPaid) + topupPaid;
+      const avgUnitCost = totalSessions > 0 ? planPaid / totalSessions : 0;
+      const remainingValue = Math.max(0, remainingSessions) * avgUnitCost;
+      const consumedValue = Math.max(0, usedSessions) * avgUnitCost + extraCost;
+      const pct = totalSessions > 0 ? Math.max(0, Math.min(100, (remainingSessions / totalSessions) * 100)) : 0;
+      const isDone = remainingSessions <= 0;
+      const isLow = !isDone && remainingSessions <= 1;
+
+      return {
+        txs, dLeft, isExpired, isExpiringSoon, isDone, isLow,
+        totalSessions, usedSessions, remainingSessions,
+        planPaid, extraCost, totalSpent: planPaid + extraCost,
+        avgUnitCost, remainingValue, consumedValue, pct
+      };
+    } else {
+      const topupPaid = txs.filter(t => t.type === 'vip_topup').reduce((s, t) => s + num(t.paidAmount), 0);
+      const topupBonus = txs.filter(t => t.type === 'vip_topup').reduce((s, t) => s + num(t.bonusAmount), 0);
+      const deducted = txs.filter(t => t.type === 'vip_spend').reduce((s, t) => s + num(t.amount), 0);
+      const extraCost = txs.filter(t => t.type === 'vip_spend').reduce((s, t) => s + num(t.extraCost), 0);
+
+      const totalPaid = num(plan.initialPaid) + topupPaid;
+      const totalBonus = num(plan.initialBonus) + topupBonus;
+      const totalLoaded = totalPaid + totalBonus;
+      const remainingBalance = Math.round((totalLoaded - deducted) * 100) / 100;
+      const effectiveRatio = totalLoaded > 0 ? totalPaid / totalLoaded : 1;
+      const effectiveDiscount = effectiveRatio * 10; // e.g., 8.3折
+      const remainingPrincipalValue = Math.max(0, remainingBalance) * effectiveRatio;
+      const consumedValue = Math.max(0, deducted) * effectiveRatio + extraCost;
+      const pct = totalLoaded > 0 ? Math.max(0, Math.min(100, (remainingBalance / totalLoaded) * 100)) : 0;
+      const isDone = remainingBalance <= 0.01;
+      const isLow = !isDone && totalLoaded > 0 && remainingBalance / totalLoaded <= 0.15;
+
+      return {
+        txs, dLeft, isExpired, isExpiringSoon, isDone, isLow,
+        totalPaid, totalBonus, totalLoaded, deducted, extraCost,
+        totalSpent: totalPaid + extraCost,
+        remainingBalance, effectiveRatio, effectiveDiscount,
+        remainingPrincipalValue, consumedValue, pct
+      };
+    }
+  }
+
+  function emptyBucket() {
+    return {
+      sessionPlanPaid: 0,
+      vipPaid: 0,
+      totalExtra: 0,
+      totalSpent: 0,
+      remainingValue: 0,
+      consumedValue: 0,
+      thisMonthOutflow: 0,
+      thisMonthSessions: 0,
+      planCount: 0,
+      salonMap: {},
+      salons: []
+    };
+  }
+
+  function computeTotals() {
+    const nowMonth = todayStr().slice(0, 7);
+    const byCurrency = {};
+    const alerts = [];
+
+    const ensureBucket = (cur) => {
+      const key = CURRENCIES.includes(cur) ? cur : 'MOP';
+      if (!byCurrency[key]) byCurrency[key] = emptyBucket();
+      return byCurrency[key];
+    };
+
+    for (const p of state.plans) {
+      const b = ensureBucket(p.currency);
+      const m = computePlanMetrics(p);
+      const sName = getSalonName(p.salonId);
+      if (!b.salonMap[sName]) b.salonMap[sName] = { name: sName, amount: 0 };
+      b.planCount += 1;
+
+      if (p.mode === 'session') {
+        b.sessionPlanPaid += m.planPaid;
+        b.totalExtra += m.extraCost;
+        b.remainingValue += m.remainingValue;
+        b.consumedValue += m.consumedValue;
+        b.salonMap[sName].amount += m.planPaid + m.extraCost;
+      } else {
+        b.vipPaid += m.totalPaid;
+        b.totalExtra += m.extraCost;
+        b.remainingValue += m.remainingPrincipalValue;
+        b.consumedValue += m.consumedValue;
+        b.salonMap[sName].amount += m.totalPaid + m.extraCost;
+      }
+
+      if ((p.purchaseDate || '').slice(0, 7) === nowMonth) {
+        b.thisMonthOutflow += num(p.initialPaid);
+      }
+
+      if (!m.isDone) {
+        if (m.isExpired) {
+          alerts.push({ level: 'danger', text: `「${p.name}」已過期（剩 ${p.mode === 'session' ? `${fmtNum(m.remainingSessions)} 次` : fmtMoney(m.remainingBalance, p.currency)}）` });
+        } else if (m.isExpiringSoon) {
+          alerts.push({ level: 'warn', text: `「${p.name}」尚餘 ${m.dLeft} 日到期（${p.mode === 'session' ? `剩 ${fmtNum(m.remainingSessions)} 次` : `剩 ${fmtMoney(m.remainingBalance, p.currency)}`}）` });
+        } else if (m.isLow) {
+          alerts.push({ level: 'warn', text: `「${p.name}」餘額／次數偏低（${p.mode === 'session' ? `剩 ${fmtNum(m.remainingSessions)} 次` : `剩 ${fmtMoney(m.remainingBalance, p.currency)}`}）` });
+        }
+      }
+    }
+
+    for (const t of state.transactions) {
+      const p = state.plans.find(x => x.id === t.planId);
+      if (!p) continue;
+      const b = ensureBucket(p.currency);
+      if ((t.date || '').slice(0, 7) === nowMonth) {
+        if (t.type === 'session_topup') b.thisMonthOutflow += num(t.amount);
+        if (t.type === 'vip_topup') b.thisMonthOutflow += num(t.paidAmount);
+        if (t.type === 'session_use') {
+          b.thisMonthOutflow += num(t.extraCost);
+          b.thisMonthSessions += num(t.sessions);
+        }
+        if (t.type === 'vip_spend') {
+          b.thisMonthOutflow += num(t.extraCost);
+          b.thisMonthSessions += 1;
+        }
+      }
+    }
+
+    const availableCurrencies = CURRENCIES.filter(c => byCurrency[c]);
+    for (const c of availableCurrencies) {
+      const b = byCurrency[c];
+      b.totalSpent = b.sessionPlanPaid + b.vipPaid + b.totalExtra;
+      b.salons = Object.values(b.salonMap).filter(s => s.amount > 0).sort((a, b2) => b2.amount - a.amount);
+    }
+
+    let dc = state.settings.displayCurrency || 'MOP';
+    if (availableCurrencies.length > 0 && !availableCurrencies.includes(dc)) {
+      dc = availableCurrencies[0];
+    }
+    const current = byCurrency[dc] || emptyBucket();
+    const otherSummaries = availableCurrencies
+      .filter(c => c !== dc)
+      .map(c => fmtMoney(byCurrency[c].totalSpent, c));
+
+    return {
+      dc, availableCurrencies, byCurrency, otherSummaries, alerts,
+      ...current
+    };
+  }
+
+  /* Navigation */
+  window.switchTab = function(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    document.querySelector(`.nav-item[data-tab="${tab}"]`).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  /* Rendering */
+  function renderAll() {
+    updateCloudPill();
+    renderDashboard();
+    renderSessionTab();
+    renderVipTab();
+    renderRecordsTab();
+  }
+
+  function updateCloudPill() {
+    const pill = document.getElementById('cloudPill');
+    const txt = document.getElementById('cloudPillText');
+    pill.className = 'cloud-pill';
+    if (!currentUser) {
+      txt.textContent = 'Google 登入';
+      return;
+    }
+    if (syncStatus === 'syncing') {
+      pill.classList.add('syncing');
+      txt.textContent = '同步中...';
+    } else if (syncStatus === 'synced') {
+      pill.classList.add('synced');
+      txt.textContent = '已同步';
+    } else if (syncStatus === 'error') {
+      pill.classList.add('error');
+      txt.textContent = '同步失敗';
+    } else {
+      pill.classList.add('synced');
+      txt.textContent = '已登入';
+    }
+  }
+
+  function toggleDisplayCurrency() {
+    const list = computeTotals().availableCurrencies;
+    const pool = list.length > 1 ? list : CURRENCIES;
+    const idx = pool.indexOf(state.settings.displayCurrency);
+    state.settings.displayCurrency = pool[(idx + 1) % pool.length];
+    saveState();
+    showToast(`總覽幣別已切換為 ${state.settings.displayCurrency}`);
+  }
+  window.toggleDisplayCurrency = toggleDisplayCurrency;
+
+  function setDisplayCurrency(cur) {
+    state.settings.displayCurrency = cur;
+    saveState();
+  }
+  window.setDisplayCurrency = setDisplayCurrency;
+
+  function renderDonutSVG(sessionAmt, vipAmt, extraAmt, planCount = state.plans.length) {
+    const total = sessionAmt + vipAmt + extraAmt;
+    if (total <= 0) {
+      return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="#E6ECE8" stroke-width="14"/></svg>
+        <div class="donut-center"><span>尚無數據</span><strong>0</strong></div>`;
+    }
+    const r = 38;
+    const c = 2 * Math.PI * r;
+    const sLen = (sessionAmt / total) * c;
+    const vLen = (vipAmt / total) * c;
+    const eLen = (extraAmt / total) * c;
+
+    return `<svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#EBF1EC" stroke-width="14"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#5E7F6B" stroke-width="14" stroke-dasharray="${sLen} ${c}" stroke-dashoffset="0"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#B88E65" stroke-width="14" stroke-dasharray="${vLen} ${c}" stroke-dashoffset="${-sLen}"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#7B8FA1" stroke-width="14" stroke-dasharray="${eLen} ${c}" stroke-dashoffset="${-(sLen + vLen)}"/>
+    </svg>
+    <div class="donut-center"><span>共 ${planCount} 個</span><strong>${fmtShortNum(total)}</strong></div>`;
+  }
+
+  function renderDashboard() {
+    const t = computeTotals();
+    const el = document.getElementById('tab-dashboard');
+    const dc = t.dc;
+
+    const mixedNote = t.otherSummaries.length > 0
+      ? `其他幣別（獨立計算）：${t.otherSummaries.join(' · ')}`
+      : `已包含所有療程購買、VIP 實付及額外加購金額`;
+
+    const curControls = t.availableCurrencies.length > 1
+      ? `<div style="display:flex;gap:5px;">${t.availableCurrencies.map(c => `<button type="button" class="currency-toggle" style="${c === dc ? 'background:rgba(255,255,255,0.32);border-color:rgba(255,255,255,0.6);' : 'opacity:0.75;'}" onclick="setDisplayCurrency('${c}')">${c}</button>`).join('')}</div>`
+      : `<button type="button" class="currency-toggle" onclick="toggleDisplayCurrency()">${dc}</button>`;
+
+    let html = `
+      <div class="hero-card">
+        <div class="hero-label-row">
+          <span class="hero-label">累計總花費（實付總額）</span>
+          ${curControls}
+        </div>
+        <div class="hero-amount">${fmtMoney(t.totalSpent, dc)}</div>
+        <div class="hero-subnote">${esc(mixedNote)}</div>
+        <div class="hero-stats">
+          <div>
+            <div class="hero-stat-label">剩餘可用價值</div>
+            <div class="hero-stat-val">${fmtShortNum(t.remainingValue)}</div>
+          </div>
+          <div>
+            <div class="hero-stat-label">已消耗價值</div>
+            <div class="hero-stat-val">${fmtShortNum(t.consumedValue)}</div>
+          </div>
+          <div>
+            <div class="hero-stat-label">本月支出 / 次數</div>
+            <div class="hero-stat-val">${fmtShortNum(t.thisMonthOutflow)} / ${fmtNum(t.thisMonthSessions)}</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (t.alerts.length > 0) {
+      const hasDanger = t.alerts.some(a => a.level === 'danger');
+      html += `
+        <div class="alert-box ${hasDanger ? 'danger' : ''}">
+          <div class="alert-icon">${hasDanger ? '⚠️' : '🔔'}</div>
+          <div class="alert-content">
+            <div class="alert-title">需要留意（${t.alerts.length} 項）</div>
+            <ul class="alert-list">
+              ${t.alerts.slice(0, 4).map(a => `<li>${esc(a.text)}</li>`).join('')}
+              ${t.alerts.length > 4 ? `<li>尚有 ${t.alerts.length - 4} 項提醒...</li>` : ''}
+            </ul>
+          </div>
+        </div>
+      `;
+    }
+
+    if (state.plans.length === 0) {
+      html += `
+        <div class="empty-state">
+          <div class="empty-emoji">🌿</div>
+          <div class="empty-title">尚未建立任何護理方案</div>
+          <div class="empty-desc">新增第一個「療程模式」或「VIP 扣款」方案，立即開始追蹤每次消費與總花費。</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="openPlanModal()">＋ 新增第一個 Plan</button>
+            <button type="button" class="btn btn-outline" onclick="loadDemoData()">載入示範資料</button>
+          </div>
+        </div>
+      `;
+      el.innerHTML = html;
+      return;
+    }
+
+    // Spending Breakdown Card
+    html += `
+      <div class="card">
+        <div class="section-head" style="margin-top:0;margin-bottom:12px;">
+          <h2 class="section-title">花費結構分析</h2>
+          <span style="font-size:12px;color:var(--text-light);">${dc}</span>
+        </div>
+        <div class="breakdown-grid">
+          <div class="donut-wrap">
+            ${renderDonutSVG(t.sessionPlanPaid, t.vipPaid, t.totalExtra, t.planCount)}
+          </div>
+          <div class="legend-list">
+            <div class="legend-item">
+              <span class="legend-left"><span class="legend-swatch" style="background:var(--primary)"></span>療程購買金額</span>
+              <span class="legend-val">${fmtShortNum(t.sessionPlanPaid)}</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-left"><span class="legend-swatch" style="background:var(--accent)"></span>VIP 實付儲值</span>
+              <span class="legend-val">${fmtShortNum(t.vipPaid)}</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-left"><span class="legend-swatch" style="background:var(--extra)"></span>額外加購／差額</span>
+              <span class="legend-val">${fmtShortNum(t.totalExtra)}</span>
+            </div>
+          </div>
+        </div>
+        ${t.salons.length > 0 ? `
+          <div class="salon-bars">
+            ${t.salons.map(s => {
+              const pct = t.totalSpent > 0 ? Math.max(3, (s.amount / t.totalSpent) * 100) : 0;
+              return `
+                <div class="salon-bar-row">
+                  <div class="salon-bar-top">
+                    <span class="salon-bar-name">${esc(s.name)}</span>
+                    <span class="salon-bar-amt">${fmtMoney(s.amount, dc)}（${Math.round(pct)}%）</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    // Quick Action Plans
+    const activePlans = state.plans
+      .map(p => ({ p, m: computePlanMetrics(p) }))
+      .filter(({ m }) => !m.isDone)
+      .sort((a, b) => (a.m.dLeft ?? 9999) - (b.m.dLeft ?? 9999))
+      .slice(0, 6);
+
+    if (activePlans.length > 0) {
+      html += `
+        <div class="section-head">
+          <h2 class="section-title">快速記錄消費</h2>
+          <button type="button" class="section-link" onclick="switchTab('session')">查看全部</button>
+        </div>
+        <div class="card" style="padding:10px 15px;">
+          ${activePlans.map(({ p, m }) => `
+            <div class="quick-item">
+              <div class="quick-info">
+                <div class="quick-title">${esc(p.name)}</div>
+                <div class="quick-sub">
+                  ${esc(getSalonName(p.salonId))} · 
+                  ${p.mode === 'session'
+                    ? `剩 ${fmtNum(m.remainingSessions)}/${fmtNum(m.totalSessions)} 次`
+                    : `餘額 ${fmtMoney(m.remainingBalance, p.currency)}`}
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm ${p.mode === 'session' ? 'btn-soft' : 'btn-soft-vip'}" onclick="${p.mode === 'session' ? `openSessionUseModal('${p.id}')` : `openVipSpendModal('${p.id}')`}">
+                ${p.mode === 'session' ? '核銷' : '扣款'}
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // Recent records
+    const recent = [...state.transactions].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 4);
+    if (recent.length > 0) {
+      html += `
+        <div class="section-head">
+          <h2 class="section-title">最近紀錄</h2>
+          <button type="button" class="section-link" onclick="switchTab('records')">全部紀錄</button>
+        </div>
+        <div class="card" style="padding:8px 15px;">
+          ${recent.map(tx => renderTxItem(tx, false)).join('')}
+        </div>
+      `;
+    }
+
+    el.innerHTML = html;
+  }
+
+  function renderPlanFilters(mode) {
+    const statusKey = mode === 'session' ? 'sessionStatus' : 'vipStatus';
+    const salonKey = mode === 'session' ? 'sessionSalon' : 'vipSalon';
+    const activeCls = mode === 'session' ? 'active' : 'vip-active';
+    const statuses = [
+      ['active', '進行中'],
+      ['done', mode === 'session' ? '已完成' : '已用完'],
+      ['expired', '已過期'],
+      ['all', '全部']
+    ];
+    return `
+      <div class="filter-bar">
+        ${statuses.map(([val, label]) => `
+          <button type="button" class="pill ${filters[statusKey] === val ? activeCls : ''}" onclick="setPlanFilter('${mode}','${val}')">${label}</button>
+        `).join('')}
+        ${state.salons.length > 0 ? `
+          <select class="inline-select" onchange="setSalonFilter('${mode}', this.value)" aria-label="篩選店家">
+            <option value="all" ${filters[salonKey] === 'all' ? 'selected' : ''}>全部美容院</option>
+            ${state.salons.map(s => `<option value="${s.id}" ${filters[salonKey] === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+          </select>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  window.setPlanFilter = function(mode, val) {
+    filters[mode === 'session' ? 'sessionStatus' : 'vipStatus'] = val;
+    renderAll();
+  };
+
+  window.setSalonFilter = function(mode, val) {
+    filters[mode === 'session' ? 'sessionSalon' : 'vipSalon'] = val;
+    renderAll();
+  };
+
+  function getFilteredPlans(mode) {
+    const statusVal = filters[mode === 'session' ? 'sessionStatus' : 'vipStatus'];
+    const salonVal = filters[mode === 'session' ? 'sessionSalon' : 'vipSalon'];
+    return state.plans
+      .filter(p => p.mode === mode)
+      .filter(p => salonVal === 'all' || p.salonId === salonVal)
+      .map(p => ({ p, m: computePlanMetrics(p) }))
+      .filter(({ m }) => {
+        if (statusVal === 'all') return true;
+        if (statusVal === 'active') return !m.isDone && !m.isExpired;
+        if (statusVal === 'done') return m.isDone;
+        if (statusVal === 'expired') return m.isExpired && !m.isDone;
+        return true;
+      });
+  }
+
+  function expiryBadge(m, expiryDate) {
+    if (!expiryDate) return `<span class="badge salon">無期限</span>`;
+    if (m.isExpired) return `<span class="badge danger">已過期 ${Math.abs(m.dLeft)} 日</span>`;
+    if (m.isExpiringSoon) return `<span class="badge warn">剩 ${m.dLeft} 日到期</span>`;
+    return `<span class="badge salon">${esc(expiryDate)} 到期</span>`;
+  }
+
+  function renderSessionTab() {
+    const el = document.getElementById('tab-session');
+    const allCount = state.plans.filter(p => p.mode === 'session').length;
+    const list = getFilteredPlans('session');
+
+    let html = `
+      <div class="section-head" style="margin-top:0;">
+        <h2 class="section-title">療程模式（${allCount}）</h2>
+        <button type="button" class="btn btn-sm btn-primary" onclick="openPlanModal(null, 'session')">＋ 新增療程</button>
+      </div>
+      ${renderPlanFilters('session')}
+    `;
+
+    if (list.length === 0) {
+      html += `
+        <div class="empty-state">
+          <div class="empty-emoji">🧴</div>
+          <div class="empty-title">${allCount === 0 ? '尚未新增療程方案' : '此篩選條件下暫無療程方案'}</div>
+          <div class="empty-desc">記錄每次療程次數、購買金額、平均單次成本及額外加購。</div>
+          ${allCount === 0 ? `<button type="button" class="btn btn-primary" onclick="openPlanModal(null, 'session')">新增療程 Plan</button>` : ''}
+        </div>
+      `;
+    } else {
+      html += list.map(({ p, m }) => `
+        <article class="plan-card ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
+          <div class="plan-top">
+            <div style="min-width:0;flex:1;">
+              <div class="plan-badges">
+                <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
+                <span class="badge">${esc(p.currency)}</span>
+                ${m.isDone ? `<span class="badge done">已完成</span>` : expiryBadge(m, p.expiryDate)}
+              </div>
+              <h3 class="plan-name">${esc(p.name)}</h3>
+            </div>
+            <div class="plan-main-num">
+              <div class="plan-big">${fmtNum(m.remainingSessions)} 次</div>
+              <div class="plan-big-sub">共 ${fmtNum(m.totalSessions)} 次</div>
+            </div>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-track"><div class="progress-fill" style="width:${m.pct}%"></div></div>
+          </div>
+          <div class="plan-meta-grid">
+            <div>
+              <div class="meta-label">購買金額</div>
+              <div class="meta-val">${fmtShortNum(m.planPaid)}</div>
+            </div>
+            <div>
+              <div class="meta-label">平均單次</div>
+              <div class="meta-val">${fmtShortNum(m.avgUnitCost)}/次</div>
+            </div>
+            <div>
+              <div class="meta-label">剩餘價值</div>
+              <div class="meta-val">${fmtShortNum(m.remainingValue)}</div>
+            </div>
+          </div>
+          <div class="plan-actions">
+            <button type="button" class="btn btn-primary" onclick="openSessionUseModal('${p.id}')">記錄使用</button>
+            <button type="button" class="btn btn-soft" onclick="openTopupModal('${p.id}')">加次／續購</button>
+            <button type="button" class="btn btn-outline" onclick="openPlanDetailModal('${p.id}')">詳情</button>
+          </div>
+        </article>
+      `).join('');
+    }
+    el.innerHTML = html;
+  }
+
+  function renderVipTab() {
+    const el = document.getElementById('tab-vip');
+    const allCount = state.plans.filter(p => p.mode === 'vip').length;
+    const list = getFilteredPlans('vip');
+
+    let html = `
+      <div class="section-head" style="margin-top:0;">
+        <h2 class="section-title">VIP 扣款模式（${allCount}）</h2>
+        <button type="button" class="btn btn-sm btn-vip" onclick="openPlanModal(null, 'vip')">＋ 新增 VIP 卡</button>
+      </div>
+      ${renderPlanFilters('vip')}
+    `;
+
+    if (list.length === 0) {
+      html += `
+        <div class="empty-state">
+          <div class="empty-emoji">💳</div>
+          <div class="empty-title">${allCount === 0 ? '尚未新增 VIP 儲值卡' : '此篩選條件下暫無 VIP 儲值卡'}</div>
+          <div class="empty-desc">追蹤實付本金、贈送金額、實際折扣率及每次扣款流水。</div>
+          ${allCount === 0 ? `<button type="button" class="btn btn-vip" onclick="openPlanModal(null, 'vip')">新增 VIP 儲值卡</button>` : ''}
+        </div>
+      `;
+    } else {
+      html += list.map(({ p, m }) => `
+        <article class="plan-card vip ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
+          <div class="plan-top">
+            <div style="min-width:0;flex:1;">
+              <div class="plan-badges">
+                <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
+                <span class="badge vip">${esc(p.currency)}</span>
+                ${num(p.defaultDiscount) > 0 && num(p.defaultDiscount) < 10 ? `<span class="badge vip">預設 ${fmtNum(p.defaultDiscount)} 折</span>` : ''}
+                ${m.isDone ? `<span class="badge done">已用完</span>` : expiryBadge(m, p.expiryDate)}
+              </div>
+              <h3 class="plan-name">${esc(p.name)}</h3>
+            </div>
+            <div class="plan-main-num">
+              <div class="plan-big">${fmtShortNum(m.remainingBalance)}</div>
+              <div class="plan-big-sub">總額 ${fmtShortNum(m.totalLoaded)}</div>
+            </div>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-track"><div class="progress-fill" style="width:${m.pct}%"></div></div>
+          </div>
+          <div class="plan-meta-grid">
+            <div>
+              <div class="meta-label">實付本金</div>
+              <div class="meta-val">${fmtShortNum(m.totalPaid)}</div>
+            </div>
+            <div>
+              <div class="meta-label">贈送金額</div>
+              <div class="meta-val">${fmtShortNum(m.totalBonus)}</div>
+            </div>
+            <div>
+              <div class="meta-label">折算剩餘本金</div>
+              <div class="meta-val">${fmtShortNum(m.remainingPrincipalValue)}</div>
+            </div>
+          </div>
+          <div class="plan-actions">
+            <button type="button" class="btn btn-vip" onclick="openVipSpendModal('${p.id}')">扣款消費</button>
+            <button type="button" class="btn btn-soft-vip" onclick="openTopupModal('${p.id}')">增值</button>
+            <button type="button" class="btn btn-outline" onclick="openPlanDetailModal('${p.id}')">詳情</button>
+          </div>
+        </article>
+      `).join('');
+    }
+    el.innerHTML = html;
+  }
+
+  function renderTxItem(tx, showActions = true) {
+    const p = state.plans.find(x => x.id === tx.planId);
+    const cur = p ? p.currency : state.settings.displayCurrency;
+    const planLabel = p ? p.name : '已刪除的 Plan';
+    const salonLabel = p ? getSalonName(p.salonId) : '';
+
+    let icon = '✓', iconCls = '', amtText = '', amtCls = '', titleText = '';
+    if (tx.type === 'session_use') {
+      icon = '🌿';
+      titleText = `${planLabel} · 使用`;
+      amtText = `-${fmtNum(tx.sessions)} 次`;
+      if (num(tx.extraCost) > 0) amtText += ` +${fmtShortNum(tx.extraCost)}`;
+    } else if (tx.type === 'session_topup') {
+      icon = '＋'; iconCls = 'topup';
+      titleText = `${planLabel} · 加次續購`;
+      amtText = `+${fmtNum(tx.sessions)} 次`;
+      amtCls = 'plus';
+    } else if (tx.type === 'vip_spend') {
+      icon = '💳'; iconCls = 'vip';
+      titleText = `${tx.itemName || 'VIP 消費'}`;
+      amtText = `-${fmtMoney(tx.amount, cur)}`;
+      amtCls = 'minus';
+    } else if (tx.type === 'vip_topup') {
+      icon = '＋'; iconCls = 'topup';
+      titleText = `${planLabel} · VIP 增值`;
+      amtText = `+${fmtMoney(num(tx.paidAmount) + num(tx.bonusAmount), cur)}`;
+      amtCls = 'plus';
+    }
+
+    const subParts = [];
+    if (tx.type === 'vip_spend') subParts.push(planLabel);
+    if (salonLabel) subParts.push(salonLabel);
+    if (tx.beautician) subParts.push(`美容師: ${tx.beautician}`);
+    if (tx.type === 'vip_spend' && num(tx.extraCost) > 0) subParts.push(`另付差額 ${fmtMoney(tx.extraCost, cur)}`);
+    if (tx.type === 'session_topup' && num(tx.amount) > 0) subParts.push(`付 ${fmtMoney(tx.amount, cur)}`);
+    if (tx.type === 'vip_topup') subParts.push(`實付 ${fmtShortNum(tx.paidAmount)}${num(tx.bonusAmount) > 0 ? ` + 送 ${fmtShortNum(tx.bonusAmount)}` : ''}`);
+    if (tx.nextDate) subParts.push(`下次: ${tx.nextDate}`);
+
+    return `
+      <div class="tx-item">
+        <div class="tx-icon ${iconCls}">${icon}</div>
+        <div class="tx-body">
+          <div class="tx-title">${esc(titleText)}</div>
+          <div class="tx-sub">${esc(subParts.join(' · '))}</div>
+          ${tx.note ? `<div class="tx-note">${esc(tx.note)}</div>` : ''}
+        </div>
+        <div class="tx-right">
+          <div class="tx-amt ${amtCls}">${esc(amtText)}</div>
+          <div class="tx-date">${esc(tx.date || '')}</div>
+          ${showActions ? `
+            <div class="tx-actions">
+              <button type="button" onclick="editTx('${tx.id}')">編輯</button>
+              <button type="button" class="del" onclick="deleteTx('${tx.id}')">刪除</button>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRecordsTab() {
+    const el = document.getElementById('tab-records');
+    const months = [...new Set(state.transactions.map(t => (t.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+
+    const filtered = state.transactions
+      .filter(tx => {
+        if (filters.txType !== 'all' && tx.type !== filters.txType) return false;
+        if (filters.txMonth !== 'all' && (tx.date || '').slice(0, 7) !== filters.txMonth) return false;
+        if (filters.txSearch.trim()) {
+          const q = filters.txSearch.trim().toLowerCase();
+          const p = state.plans.find(x => x.id === tx.planId);
+          const hay = [
+            p ? p.name : '',
+            p ? getSalonName(p.salonId) : '',
+            tx.itemName || '',
+            tx.beautician || '',
+            tx.note || ''
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+    let html = `
+      <div class="section-head" style="margin-top:0;">
+        <h2 class="section-title">雲端同步與備份</h2>
+      </div>
+      <div class="card">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Google 帳號雲端同步</div>
+            <div class="setting-desc">${currentUser ? `${esc(currentUser.email || currentUser.displayName || '已登入')}${cloud.lastSyncedAt ? ` · 上次同步 ${formatTime(cloud.lastSyncedAt)}` : ''}` : '未登入，目前只儲存在本機瀏覽器'}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="openCloudModal()">${currentUser ? '管理' : '登入'}</button>
+        </div>
+        <div class="btn-grid-2">
+          <button type="button" class="btn btn-soft" onclick="exportBackup()">匯出／分享備份</button>
+          <button type="button" class="btn btn-outline" onclick="triggerImport()">匯入 JSON 備份</button>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">全部消費與異動紀錄（${filtered.length}）</h2>
+      </div>
+      <input type="search" class="search-input" placeholder="搜尋療程名稱、美容院、項目或備註..." value="${esc(filters.txSearch)}" oninput="setTxSearch(this.value)">
+      <div class="filter-bar">
+        ${[
+          ['all', '全部'],
+          ['session_use', '療程使用'],
+          ['vip_spend', 'VIP 扣款'],
+          ['session_topup', '療程加次'],
+          ['vip_topup', 'VIP 增值']
+        ].map(([v, l]) => `<button type="button" class="pill ${filters.txType === v ? 'active' : ''}" onclick="setTxType('${v}')">${l}</button>`).join('')}
+        ${months.length > 0 ? `
+          <select class="inline-select" onchange="setTxMonth(this.value)" aria-label="篩選月份">
+            <option value="all" ${filters.txMonth === 'all' ? 'selected' : ''}>全部月份</option>
+            ${months.map(m => `<option value="${m}" ${filters.txMonth === m ? 'selected' : ''}>${m}</option>`).join('')}
+          </select>
+        ` : ''}
+      </div>
+
+      <div class="card" style="padding:8px 15px;">
+        ${filtered.length === 0
+          ? `<div style="text-align:center;padding:22px 8px;color:var(--text-light);font-size:13.5px;">暫無符合條件的紀錄</div>`
+          : filtered.map(tx => renderTxItem(tx, true)).join('')}
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">系統設定</h2>
+      </div>
+      <div class="card">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">預設貨幣</div>
+            <div class="setting-desc">各幣別獨立統計，不作匯率換算</div>
+          </div>
+          <select class="inline-select" onchange="updateSetting('displayCurrency', this.value)">
+            <option value="MOP" ${state.settings.displayCurrency === 'MOP' ? 'selected' : ''}>MOP 澳門幣</option>
+            <option value="HKD" ${state.settings.displayCurrency === 'HKD' ? 'selected' : ''}>HKD 港幣</option>
+            <option value="CNY" ${state.settings.displayCurrency === 'CNY' ? 'selected' : ''}>CNY 人民幣</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">到期提醒天數</div>
+            <div class="setting-desc">距離到期日前幾日開始提醒</div>
+          </div>
+          <input type="number" min="1" max="180" class="form-control" style="width:92px;text-align:right;padding:7px 9px;" value="${esc(state.settings.expiryWarnDays)}" onchange="updateSetting('expiryWarnDays', Math.max(1, parseInt(this.value)||30))">
+        </div>
+        <div class="btn-grid-2">
+          <button type="button" class="btn btn-outline" onclick="loadDemoData()">載入示範資料</button>
+          <button type="button" class="btn btn-danger" onclick="confirmClearAll()">清空全部資料</button>
+        </div>
+      </div>
+    `;
+    el.innerHTML = html;
+  }
+
+  window.setTxSearch = function(val) {
+    filters.txSearch = val;
+    renderRecordsTab();
+    const input = document.querySelector('#tab-records .search-input');
+    if (input) {
+      input.focus();
+      const len = input.value.length;
+      input.setSelectionRange(len, len);
+    }
+  };
+  window.setTxType = function(val) { filters.txType = val; renderRecordsTab(); };
+  window.setTxMonth = function(val) { filters.txMonth = val; renderRecordsTab(); };
+  window.updateSetting = function(key, val) {
+    state.settings[key] = val;
+    saveState();
+    showToast('設定已更新');
+  };
+
+  /* Modal Helpers */
+  function openModal(title, bodyHtml) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = bodyHtml;
+    document.getElementById('modalBackdrop').classList.add('open');
+  }
+  window.closeModal = function() {
+    document.getElementById('modalBackdrop').classList.remove('open');
+  };
+
+  function salonDatalistHtml() {
+    return `<datalist id="salonOptions">${state.salons.map(s => `<option value="${esc(s.name)}"></option>`).join('')}</datalist>`;
+  }
+
+  /* 1. Add / Edit Plan Modal */
+  window.openPlanModal = function(planId = null, defaultMode = 'session') {
+    const existing = planId ? state.plans.find(p => p.id === planId) : null;
+    const mode = existing ? existing.mode : defaultMode;
+    const salonName = existing ? getSalonName(existing.salonId) : '';
+
+    const html = `
+      <form id="planForm" onsubmit="submitPlanForm(event, '${existing ? existing.id : ''}')">
+        ${existing ? '' : `
+          <div class="segmented">
+            <button type="button" class="seg-btn ${mode === 'session' ? 'active' : ''}" data-mode="session" onclick="switchPlanModalMode('session')">療程模式（計次）</button>
+            <button type="button" class="seg-btn vip ${mode === 'vip' ? 'active' : ''}" data-mode="vip" onclick="switchPlanModalMode('vip')">VIP 扣款（儲值）</button>
+          </div>
+        `}
+        <input type="hidden" name="mode" id="pf_mode" value="${mode}">
+
+        <div class="form-group">
+          <label class="form-label">美容院／店家名稱 *</label>
+          <input type="text" class="form-control" name="salonName" list="salonOptions" required placeholder="例如：悅美肌、Lumi Spa" value="${esc(salonName === '未分類店家' ? '' : salonName)}">
+          ${salonDatalistHtml()}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" id="pf_name_label">${mode === 'session' ? '療程名稱 *' : 'VIP 帳戶／卡名稱 *'}</label>
+          <input type="text" class="form-control" name="name" required placeholder="${mode === 'session' ? '例如：皮秒去斑 10 次' : '例如：VIP 金卡儲值'}" value="${esc(existing ? existing.name : '')}">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">幣別</label>
+            <select class="form-control" name="currency" id="pf_currency" onchange="updatePlanPreview()">
+              <option value="MOP" ${(existing?.currency || state.settings.displayCurrency) === 'MOP' ? 'selected' : ''}>MOP 澳門幣</option>
+              <option value="HKD" ${(existing?.currency || state.settings.displayCurrency) === 'HKD' ? 'selected' : ''}>HKD 港幣</option>
+              <option value="CNY" ${(existing?.currency || state.settings.displayCurrency) === 'CNY' ? 'selected' : ''}>CNY 人民幣</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">購買日期</label>
+            <input type="date" class="form-control" name="purchaseDate" value="${esc(existing?.purchaseDate || todayStr())}">
+          </div>
+        </div>
+
+        <!-- Session Fields -->
+        <div id="pf_session_fields" style="display:${mode === 'session' ? 'block' : 'none'}">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">${existing ? '初始總次數 *' : '總次數 *'}</label>
+              <input type="number" step="0.5" min="0.5" class="form-control" name="initialSessions" id="pf_sessions" value="${esc(existing?.initialSessions ?? 10)}" oninput="updatePlanPreview()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">${existing ? '初始購買金額 *' : '購買總金額 *'}</label>
+              <input type="number" step="0.01" min="0" class="form-control" name="initialPaid" id="pf_session_paid" placeholder="0" value="${esc(existing?.mode === 'session' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
+            </div>
+          </div>
+        </div>
+
+        <!-- VIP Fields -->
+        <div id="pf_vip_fields" style="display:${mode === 'vip' ? 'block' : 'none'}">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">${existing ? '初始實付本金 *' : '實付金額（本金）*'}</label>
+              <input type="number" step="0.01" min="0" class="form-control" name="vipPaid" id="pf_vip_paid" placeholder="例如：10000" value="${esc(existing?.mode === 'vip' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">贈送金額 <span class="opt">(選填)</span></label>
+              <input type="number" step="0.01" min="0" class="form-control" name="vipBonus" id="pf_vip_bonus" placeholder="0" value="${esc(existing?.mode === 'vip' ? existing.initialBonus : 0)}" oninput="updatePlanPreview()">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">預設會員折扣 <span class="opt">(選填，如 8 代表 8 折)</span></label>
+            <input type="number" step="0.1" min="0.1" max="10" class="form-control" name="defaultDiscount" placeholder="10（無折扣）" value="${esc(existing?.defaultDiscount || '')}">
+          </div>
+        </div>
+
+        <div class="calc-preview ${mode === 'vip' ? 'vip' : ''}" id="pf_preview"></div>
+
+        <div class="form-group">
+          <label class="form-label">有效期限 <span class="opt">(留空代表無期限)</span></label>
+          <input type="date" class="form-control" name="expiryDate" value="${esc(existing?.expiryDate || '')}">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">備註 <span class="opt">(選填)</span></label>
+          <textarea class="form-control" name="note" placeholder="條款、贈品、銷售同事等備註">${esc(existing?.note || '')}</textarea>
+        </div>
+
+        <button type="submit" class="btn ${mode === 'vip' ? 'btn-vip' : 'btn-primary'} btn-block" id="pf_submit_btn">${existing ? '儲存修改' : '建立 Plan'}</button>
+      </form>
+    `;
+    openModal(existing ? '編輯 Plan' : '新增護理方案', html);
+    updatePlanPreview();
+  };
+
+  window.switchPlanModalMode = function(mode) {
+    document.getElementById('pf_mode').value = mode;
+    document.querySelectorAll('#planForm .seg-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+    document.getElementById('pf_session_fields').style.display = mode === 'session' ? 'block' : 'none';
+    document.getElementById('pf_vip_fields').style.display = mode === 'vip' ? 'block' : 'none';
+    document.getElementById('pf_name_label').textContent = mode === 'session' ? '療程名稱 *' : 'VIP 帳戶／卡名稱 *';
+    const submitBtn = document.getElementById('pf_submit_btn');
+    submitBtn.className = `btn ${mode === 'vip' ? 'btn-vip' : 'btn-primary'} btn-block`;
+    const preview = document.getElementById('pf_preview');
+    preview.className = `calc-preview ${mode === 'vip' ? 'vip' : ''}`;
+    updatePlanPreview();
+  };
+
+  window.updatePlanPreview = function() {
+    const mode = document.getElementById('pf_mode')?.value;
+    const cur = document.getElementById('pf_currency')?.value || 'MOP';
+    const preview = document.getElementById('pf_preview');
+    if (!preview) return;
+    if (mode === 'session') {
+      const s = num(document.getElementById('pf_sessions')?.value);
+      const p = num(document.getElementById('pf_session_paid')?.value);
+      const avg = s > 0 ? p / s : 0;
+      preview.innerHTML = `<span>總投入：<strong>${fmtMoney(p, cur)}</strong></span><span>平均單次：<strong>${fmtMoney(avg, cur)}/次</strong></span>`;
+    } else {
+      const p = num(document.getElementById('pf_vip_paid')?.value);
+      const b = num(document.getElementById('pf_vip_bonus')?.value);
+      const total = p + b;
+      const ratio = total > 0 ? (p / total) * 10 : 10;
+      preview.innerHTML = `<span>初始總餘額：<strong>${fmtMoney(total, cur)}</strong></span><span>實際折數：<strong>${total > 0 ? ratio.toFixed(2).replace(/\.00$/, '') : 10} 折</strong></span>`;
+    }
+  };
+
+  window.submitPlanForm = function(e, existingId) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const mode = f.get('mode');
+    const salonId = ensureSalonByName(f.get('salonName'));
+    const data = {
+      id: existingId || uid('plan'),
+      mode,
+      salonId,
+      name: (f.get('name') || '').trim(),
+      currency: f.get('currency') || 'MOP',
+      purchaseDate: f.get('purchaseDate') || todayStr(),
+      expiryDate: f.get('expiryDate') || '',
+      note: (f.get('note') || '').trim()
+    };
+
+    if (mode === 'session') {
+      data.initialSessions = Math.max(0.5, num(f.get('initialSessions'), 1));
+      data.initialPaid = Math.max(0, num(f.get('initialPaid'), 0));
+    } else {
+      data.initialPaid = Math.max(0, num(f.get('vipPaid'), 0));
+      data.initialBonus = Math.max(0, num(f.get('vipBonus'), 0));
+      const d = num(f.get('defaultDiscount'), 0);
+      data.defaultDiscount = d > 0 && d <= 10 ? d : 10;
+    }
+
+    if (existingId) {
+      const idx = state.plans.findIndex(p => p.id === existingId);
+      if (idx !== -1) state.plans[idx] = { ...state.plans[idx], ...data };
+      showToast('已更新 Plan');
+    } else {
+      state.plans.unshift(data);
+      showToast('已建立新 Plan');
+      switchTab(mode === 'session' ? 'session' : 'vip');
+    }
+    closeModal();
+    saveState();
+  };
+
+  /* 2. Session Use Modal */
+  window.openSessionUseModal = function(planId, editTxId = null) {
+    const p = state.plans.find(x => x.id === planId);
+    if (!p) return;
+    const m = computePlanMetrics(p);
+    const tx = editTxId ? state.transactions.find(t => t.id === editTxId) : null;
+
+    const html = `
+      <form onsubmit="submitSessionUse(event, '${p.id}', '${tx ? tx.id : ''}')">
+        <div class="calc-preview">
+          <span>${esc(p.name)}</span>
+          <span>現剩：<strong>${fmtNum(m.remainingSessions)} / ${fmtNum(m.totalSessions)} 次</strong></span>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">日期 *</label>
+            <input type="date" class="form-control" name="date" required value="${esc(tx?.date || todayStr())}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">扣除次數 *</label>
+            <input type="number" step="0.5" min="0.5" class="form-control" name="sessions" required value="${esc(tx?.sessions ?? 1)}">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">額外加購金額 <span class="opt">(${p.currency})</span></label>
+            <input type="number" step="0.01" min="0" class="form-control" name="extraCost" placeholder="0" value="${esc(tx?.extraCost || '')}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">美容師 <span class="opt">(選填)</span></label>
+            <input type="text" class="form-control" name="beautician" placeholder="姓名" value="${esc(tx?.beautician || '')}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">下次預約日期 <span class="opt">(選填)</span></label>
+          <input type="date" class="form-control" name="nextDate" value="${esc(tx?.nextDate || '')}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">療程備註 <span class="opt">(感受／皮膚狀況)</span></label>
+          <textarea class="form-control" name="note" placeholder="例如：本次加強保濕，無紅腫反應">${esc(tx?.note || '')}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">${tx ? '儲存修改' : '確認核銷療程'}</button>
+      </form>
+    `;
+    openModal(tx ? '編輯療程使用紀錄' : '記錄療程使用', html);
+  };
+
+  window.submitSessionUse = function(e, planId, editTxId) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const data = {
+      id: editTxId || uid('tx'),
+      planId,
+      type: 'session_use',
+      date: f.get('date') || todayStr(),
+      sessions: Math.max(0.5, num(f.get('sessions'), 1)),
+      extraCost: Math.max(0, num(f.get('extraCost'), 0)),
+      beautician: (f.get('beautician') || '').trim(),
+      nextDate: f.get('nextDate') || '',
+      note: (f.get('note') || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+    if (editTxId) {
+      const idx = state.transactions.findIndex(t => t.id === editTxId);
+      if (idx !== -1) state.transactions[idx] = { ...state.transactions[idx], ...data };
+      showToast('已修改紀錄');
+    } else {
+      state.transactions.unshift(data);
+      showToast(`已核銷 ${fmtNum(data.sessions)} 次療程`);
+    }
+    closeModal();
+    saveState();
+  };
+
+  /* 3. VIP Spend Modal */
+  window.openVipSpendModal = function(planId, editTxId = null) {
+    const p = state.plans.find(x => x.id === planId);
+    if (!p) return;
+    const m = computePlanMetrics(p);
+    const tx = editTxId ? state.transactions.find(t => t.id === editTxId) : null;
+    const discount = num(p.defaultDiscount, 10) || 10;
+
+    const html = `
+      <form onsubmit="submitVipSpend(event, '${p.id}', '${tx ? tx.id : ''}', ${m.remainingBalance + (tx ? num(tx.amount) : 0)})">
+        <div class="calc-preview vip">
+          <span>${esc(p.name)}</span>
+          <span>可用餘額：<strong>${fmtMoney(m.remainingBalance + (tx ? num(tx.amount) : 0), p.currency)}</strong></span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">日期 *</label>
+            <input type="date" class="form-control" name="date" required value="${esc(tx?.date || todayStr())}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">所做項目 *</label>
+            <input type="text" class="form-control" name="itemName" required placeholder="例如：補水護理" value="${esc(tx?.itemName || '')}">
+          </div>
+        </div>
+
+        <div class="segmented" style="margin-bottom:10px;">
+          <button type="button" class="seg-btn vip active" id="vs_mode_direct" onclick="toggleVipInputMode('direct')">直接填實扣</button>
+          <button type="button" class="seg-btn vip" id="vs_mode_orig" onclick="toggleVipInputMode('orig')">填原價套用 ${fmtNum(discount)} 折</button>
+        </div>
+
+        <div class="form-row" id="vs_orig_row" style="display:none;">
+          <div class="form-group">
+            <label class="form-label">項目原價 (${p.currency})</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="vs_orig_price" placeholder="0" oninput="calcVipFromOrig(${discount})">
+          </div>
+          <div class="form-group">
+            <label class="form-label">折數</label>
+            <input type="number" step="0.1" min="0.1" max="10" class="form-control" id="vs_discount" value="${esc(discount)}" oninput="calcVipFromOrig()">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">從 VIP 實扣金額 * (${p.currency})</label>
+            <input type="number" step="0.01" min="0" class="form-control" name="amount" id="vs_amount" required value="${esc(tx?.amount ?? '')}" oninput="updateVipSpendPreview(${m.remainingBalance + (tx ? num(tx.amount) : 0)}, '${p.currency}')">
+          </div>
+          <div class="form-group">
+            <label class="form-label">另付差額 <span class="opt">(現金／卡)</span></label>
+            <input type="number" step="0.01" min="0" class="form-control" name="extraCost" id="vs_extra" placeholder="0" value="${esc(tx?.extraCost || '')}">
+          </div>
+        </div>
+
+        <div class="calc-preview vip" id="vs_preview">輸入金額後顯示扣款後餘額</div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">美容師 <span class="opt">(選填)</span></label>
+            <input type="text" class="form-control" name="beautician" placeholder="姓名" value="${esc(tx?.beautician || '')}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">下次預約 <span class="opt">(選填)</span></label>
+            <input type="date" class="form-control" name="nextDate" value="${esc(tx?.nextDate || '')}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">備註 <span class="opt">(選填)</span></label>
+          <textarea class="form-control" name="note" placeholder="項目細節、下次建議">${esc(tx?.note || '')}</textarea>
+        </div>
+        <button type="submit" class="btn btn-vip btn-block">${tx ? '儲存修改' : '確認扣款'}</button>
+      </form>
+    `;
+    openModal(tx ? '編輯 VIP 扣款紀錄' : 'VIP 消費扣款', html);
+    updateVipSpendPreview(m.remainingBalance + (tx ? num(tx.amount) : 0), p.currency);
+  };
+
+  window.toggleVipInputMode = function(mode) {
+    document.getElementById('vs_mode_direct').classList.toggle('active', mode === 'direct');
+    document.getElementById('vs_mode_orig').classList.toggle('active', mode === 'orig');
+    document.getElementById('vs_orig_row').style.display = mode === 'orig' ? 'grid' : 'none';
+  };
+
+  window.calcVipFromOrig = function() {
+    const orig = num(document.getElementById('vs_orig_price')?.value);
+    const disc = num(document.getElementById('vs_discount')?.value, 10);
+    const amtInput = document.getElementById('vs_amount');
+    if (amtInput && orig >= 0) {
+      amtInput.value = Math.round(orig * (disc / 10) * 100) / 100;
+      amtInput.dispatchEvent(new Event('input'));
+    }
+  };
+
+  window.updateVipSpendPreview = function(avail, cur) {
+    const amt = num(document.getElementById('vs_amount')?.value);
+    const prev = document.getElementById('vs_preview');
+    if (!prev) return;
+    const after = avail - amt;
+    if (after < -0.01) {
+      prev.className = 'calc-preview warn';
+      prev.innerHTML = `<span>超過餘額 <strong>${fmtMoney(Math.abs(after), cur)}</strong>，建議改填實扣 ${fmtShortNum(avail)} 並把差額填入「另付差額」</span>`;
+    } else {
+      prev.className = 'calc-preview vip';
+      prev.innerHTML = `<span>扣款後預計餘額：</span><strong>${fmtMoney(Math.max(0, after), cur)}</strong>`;
+    }
+  };
+
+  window.submitVipSpend = function(e, planId, editTxId) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const data = {
+      id: editTxId || uid('tx'),
+      planId,
+      type: 'vip_spend',
+      date: f.get('date') || todayStr(),
+      itemName: (f.get('itemName') || '').trim(),
+      amount: Math.max(0, num(f.get('amount'), 0)),
+      extraCost: Math.max(0, num(f.get('extraCost'), 0)),
+      beautician: (f.get('beautician') || '').trim(),
+      nextDate: f.get('nextDate') || '',
+      note: (f.get('note') || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+    if (editTxId) {
+      const idx = state.transactions.findIndex(t => t.id === editTxId);
+      if (idx !== -1) state.transactions[idx] = { ...state.transactions[idx], ...data };
+      showToast('已修改扣款紀錄');
+    } else {
+      state.transactions.unshift(data);
+      showToast('已記錄 VIP 扣款');
+    }
+    closeModal();
+    saveState();
+  };
+
+  /* 4. Top-up Modal (Session Add / VIP Top-up) */
+  window.openTopupModal = function(planId, editTxId = null) {
+    const p = state.plans.find(x => x.id === planId);
+    if (!p) return;
+    const tx = editTxId ? state.transactions.find(t => t.id === editTxId) : null;
+
+    if (p.mode === 'session') {
+      const html = `
+        <form onsubmit="submitSessionTopup(event, '${p.id}', '${tx ? tx.id : ''}')">
+          <div class="calc-preview"><span>${esc(p.name)}</span><span>增加次數或續購</span></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">日期 *</label>
+              <input type="date" class="form-control" name="date" required value="${esc(tx?.date || todayStr())}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">增加次數 *</label>
+              <input type="number" step="0.5" min="0.5" class="form-control" name="sessions" required value="${esc(tx?.sessions ?? 1)}">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">本次實付金額 (${p.currency}) <span class="opt">(贈送填 0)</span></label>
+            <input type="number" step="0.01" min="0" class="form-control" name="amount" value="${esc(tx?.amount ?? 0)}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">備註 <span class="opt">(選填)</span></label>
+            <textarea class="form-control" name="note" placeholder="例如：續購優惠 / 店家贈送">${esc(tx?.note || '')}</textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">${tx ? '儲存修改' : '確認加次／續購'}</button>
+        </form>
+      `;
+      openModal(tx ? '編輯加次紀錄' : '療程加次／續購', html);
+    } else {
+      const html = `
+        <form onsubmit="submitVipTopup(event, '${p.id}', '${tx ? tx.id : ''}')">
+          <div class="calc-preview vip"><span>${esc(p.name)}</span><span>VIP 增值</span></div>
+          <div class="form-group">
+            <label class="form-label">日期 *</label>
+            <input type="date" class="form-control" name="date" required value="${esc(tx?.date || todayStr())}">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">增值實付本金 * (${p.currency})</label>
+              <input type="number" step="0.01" min="0" class="form-control" name="paidAmount" required value="${esc(tx?.paidAmount ?? '')}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">額外贈送金額 (${p.currency})</label>
+              <input type="number" step="0.01" min="0" class="form-control" name="bonusAmount" value="${esc(tx?.bonusAmount ?? 0)}">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">備註 <span class="opt">(選填)</span></label>
+            <textarea class="form-control" name="note" placeholder="例如：週年慶充一萬送二千">${esc(tx?.note || '')}</textarea>
+          </div>
+          <button type="submit" class="btn btn-vip btn-block">${tx ? '儲存修改' : '確認增值'}</button>
+        </form>
+      `;
+      openModal(tx ? '編輯增值紀錄' : 'VIP 增值', html);
+    }
+  };
+
+  window.submitSessionTopup = function(e, planId, editTxId) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const data = {
+      id: editTxId || uid('tx'),
+      planId,
+      type: 'session_topup',
+      date: f.get('date') || todayStr(),
+      sessions: Math.max(0.5, num(f.get('sessions'), 1)),
+      amount: Math.max(0, num(f.get('amount'), 0)),
+      note: (f.get('note') || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+    if (editTxId) {
+      const idx = state.transactions.findIndex(t => t.id === editTxId);
+      if (idx !== -1) state.transactions[idx] = { ...state.transactions[idx], ...data };
+      showToast('已更新加次紀錄');
+    } else {
+      state.transactions.unshift(data);
+      showToast(`已增加 ${fmtNum(data.sessions)} 次`);
+    }
+    closeModal();
+    saveState();
+  };
+
+  window.submitVipTopup = function(e, planId, editTxId) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const data = {
+      id: editTxId || uid('tx'),
+      planId,
+      type: 'vip_topup',
+      date: f.get('date') || todayStr(),
+      paidAmount: Math.max(0, num(f.get('paidAmount'), 0)),
+      bonusAmount: Math.max(0, num(f.get('bonusAmount'), 0)),
+      note: (f.get('note') || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+    if (editTxId) {
+      const idx = state.transactions.findIndex(t => t.id === editTxId);
+      if (idx !== -1) state.transactions[idx] = { ...state.transactions[idx], ...data };
+      showToast('已更新增值紀錄');
+    } else {
+      state.transactions.unshift(data);
+      showToast('VIP 增值已入帳');
+    }
+    closeModal();
+    saveState();
+  };
+
+  /* 5. Plan Detail Modal */
+  window.openPlanDetailModal = function(planId) {
+    const p = state.plans.find(x => x.id === planId);
+    if (!p) return;
+    const m = computePlanMetrics(p);
+    const txs = [...m.txs].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+    const summaryHtml = p.mode === 'session' ? `
+      <div class="plan-meta-grid" style="margin-bottom:12px;">
+        <div><div class="meta-label">購買總投入</div><div class="meta-val">${fmtMoney(m.planPaid, p.currency)}</div></div>
+        <div><div class="meta-label">額外加購</div><div class="meta-val">${fmtMoney(m.extraCost, p.currency)}</div></div>
+        <div><div class="meta-label">已消耗價值</div><div class="meta-val">${fmtMoney(m.consumedValue, p.currency)}</div></div>
+        <div><div class="meta-label">剩餘次數</div><div class="meta-val">${fmtNum(m.remainingSessions)}/${fmtNum(m.totalSessions)} 次</div></div>
+        <div><div class="meta-label">平均單次</div><div class="meta-val">${fmtMoney(m.avgUnitCost, p.currency)}</div></div>
+        <div><div class="meta-label">購買日期</div><div class="meta-val">${esc(p.purchaseDate || '-')}</div></div>
+      </div>
+    ` : `
+      <div class="plan-meta-grid" style="margin-bottom:12px;">
+        <div><div class="meta-label">實付總本金</div><div class="meta-val">${fmtMoney(m.totalPaid, p.currency)}</div></div>
+        <div><div class="meta-label">贈送總額</div><div class="meta-val">${fmtMoney(m.totalBonus, p.currency)}</div></div>
+        <div><div class="meta-label">實際折數</div><div class="meta-val">${m.effectiveDiscount.toFixed(2).replace(/\.00$/, '')} 折</div></div>
+        <div><div class="meta-label">現餘面額</div><div class="meta-val">${fmtMoney(m.remainingBalance, p.currency)}</div></div>
+        <div><div class="meta-label">已扣款</div><div class="meta-val">${fmtMoney(m.deducted, p.currency)}</div></div>
+        <div><div class="meta-label">另付差額</div><div class="meta-val">${fmtMoney(m.extraCost, p.currency)}</div></div>
+      </div>
+    `;
+
+    const html = `
+      <div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;">
+        <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
+        <span class="badge ${p.mode === 'vip' ? 'vip' : ''}">${p.mode === 'vip' ? 'VIP 扣款模式' : '療程模式'}</span>
+        ${expiryBadge(m, p.expiryDate)}
+      </div>
+      ${summaryHtml}
+      ${p.note ? `<div class="guide-box" style="margin-bottom:12px;"><strong>備註：</strong>${esc(p.note)}</div>` : ''}
+      <div class="btn-grid-2" style="margin-top:0;margin-bottom:14px;">
+        <button type="button" class="btn btn-outline" onclick="openPlanModal('${p.id}')">編輯 Plan</button>
+        <button type="button" class="btn btn-danger" onclick="deletePlan('${p.id}')">刪除 Plan</button>
+      </div>
+      <div class="section-title" style="margin-bottom:8px;">歷史明細（${txs.length}）</div>
+      ${txs.length === 0
+        ? `<div style="text-align:center;color:var(--text-light);padding:18px 0;font-size:13px;">尚未有任何使用或增值紀錄</div>`
+        : txs.map(tx => renderTxItem(tx, true)).join('')}
+    `;
+    openModal(p.name, html);
+  };
+
+  window.editTx = function(txId) {
+    const tx = state.transactions.find(t => t.id === txId);
+    if (!tx) return;
+    if (tx.type === 'session_use') openSessionUseModal(tx.planId, tx.id);
+    else if (tx.type === 'vip_spend') openVipSpendModal(tx.planId, tx.id);
+    else openTopupModal(tx.planId, tx.id);
+  };
+
+  window.deleteTx = function(txId) {
+    if (!confirm('確定刪除此筆紀錄？刪除後會自動回補對應次數或餘額。')) return;
+    state.transactions = state.transactions.filter(t => t.id !== txId);
+    saveState();
+    showToast('已刪除並回補數額');
+    if (document.getElementById('modalBackdrop').classList.contains('open')) closeModal();
+  };
+
+  window.deletePlan = function(planId) {
+    const p = state.plans.find(x => x.id === planId);
+    if (!p) return;
+    if (!confirm(`確定刪除「${p.name}」以及其所有相關紀錄？此操作無法復原。`)) return;
+    state.plans = state.plans.filter(x => x.id !== planId);
+    state.transactions = state.transactions.filter(t => t.planId !== planId);
+    closeModal();
+    saveState();
+    showToast('已刪除 Plan');
+  };
+
+  /* 6. Cloud Sync Modal (Google Sign-In + Firebase Firestore v10.14.1) */
+  const FIREBASE_VERSION = '10.14.1';
+  const DEFAULT_FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyB93qnGNdWtYJ_CEt_HDw3TtTr7x0eKQBQ',
+    authDomain: 'my-travel-handbook-13c34.firebaseapp.com',
+    projectId: 'my-travel-handbook-13c34',
+    storageBucket: 'my-travel-handbook-13c34.firebasestorage.app',
+    messagingSenderId: '89376260865',
+    appId: '1:89376260865:web:516ed0a1914ec5f4f1d100',
+    measurementId: 'G-DBY8M8VX79'
+  };
+
+  let firebaseApp = null;
+  let firebaseAuth = null;
+  let firebaseDb = null;
+  let sdkModules = null;
+  let currentUser = null;
+  let authUnsubscribe = null;
+  let cloudInitPromise = null;
+
+  function formatTime(iso) {
+    if (!iso) return '';
+    try {
+      const d = new Date(iso);
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    } catch { return ''; }
+  }
+
+  async function loadFirebaseSdk() {
+    if (sdkModules) return sdkModules;
+    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
+    const [appMod, authMod, fsMod] = await Promise.all([
+      import(`${base}/firebase-app.js`),
+      import(`${base}/firebase-auth.js`),
+      import(`${base}/firebase-firestore.js`)
+    ]);
+    sdkModules = { appMod, authMod, fsMod };
+    return sdkModules;
+  }
+
+  async function ensureFirebase() {
+    if (firebaseApp && firebaseAuth && firebaseDb) return true;
+    if (cloudInitPromise) return cloudInitPromise;
+    cloudInitPromise = (async () => {
+      try {
+        const { appMod, authMod, fsMod } = await loadFirebaseSdk();
+        const existingApps = appMod.getApps();
+        firebaseApp = existingApps.length > 0 ? existingApps[0] : appMod.initializeApp(DEFAULT_FIREBASE_CONFIG);
+        firebaseAuth = authMod.getAuth(firebaseApp);
+        firebaseDb = fsMod.getFirestore(firebaseApp);
+
+        authMod.getRedirectResult(firebaseAuth).catch(() => {});
+
+        if (!authUnsubscribe) {
+          authUnsubscribe = authMod.onAuthStateChanged(firebaseAuth, (user) => {
+            currentUser = user || null;
+            if (currentUser) {
+              syncStatus = cloud.lastSyncedAt ? 'synced' : 'idle';
+            } else {
+              syncStatus = 'local';
+            }
+            updateCloudPill();
+            if (activeTab === 'records') renderRecordsTab();
+          });
+        }
+        return true;
+      } catch (err) {
+        console.error('[CloudSync] init failed:', err);
+        syncStatus = 'error';
+        updateCloudPill();
+        return false;
+      } finally {
+        cloudInitPromise = null;
+      }
+    })();
+    return cloudInitPromise;
+  }
+
+  function initCloudOnLoad() {
+    if (!navigator.onLine) return;
+    ensureFirebase();
+  }
+
+  function getUserDocRef() {
+    if (!firebaseDb || !currentUser || !sdkModules) return null;
+    return sdkModules.fsMod.doc(firebaseDb, 'users', currentUser.uid, 'beautyData', 'main');
+  }
+
+  window.signInWithGoogle = async function() {
+    const ready = await ensureFirebase();
+    if (!ready || !firebaseAuth || !sdkModules) {
+      showToast('無法連線至 Google 登入服務，請檢查網路');
+      return;
+    }
+    const { authMod } = sdkModules;
+    const provider = new authMod.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    try {
+      await authMod.signInWithPopup(firebaseAuth, provider);
+      showToast('Google 帳號登入成功');
+      openCloudModal();
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request' || code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          await authMod.signInWithRedirect(firebaseAuth, provider);
+        } catch (err2) {
+          showToast(`登入失敗：${err2?.message || err2}`);
+        }
+      } else if (code !== 'auth/popup-closed-by-user') {
+        showToast(`登入失敗：${code === 'auth/unauthorized-domain' ? '請於 Firebase Authorized Domains 加入此網域' : (err?.message || code)}`);
+      }
+    }
+  };
+
+  window.signOutGoogle = async function() {
+    if (!firebaseAuth || !sdkModules) return;
+    try {
+      await sdkModules.authMod.signOut(firebaseAuth);
+      currentUser = null;
+      syncStatus = 'local';
+      updateCloudPill();
+      showToast('已登出 Google 帳號');
+      openCloudModal();
+    } catch (err) {
+      showToast(`登出失敗：${err?.message || err}`);
+    }
+  };
+
+  window.toggleAutoSync = function(checked) {
+    cloud.autoSync = Boolean(checked);
+    saveCloud();
+    showToast(cloud.autoSync ? '已開啟自動同步' : '已暫停自動同步');
+  };
+
+  function scheduleCloudPush() {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { pushToCloud(true); }, 1500);
+  }
+
+  async function pushToCloud(silent = false) {
+    const ready = await ensureFirebase();
+    if (!ready || !currentUser) {
+      if (!silent) showToast('請先登入 Google 帳號');
+      return;
+    }
+    const ref = getUserDocRef();
+    if (!ref) return;
+    syncStatus = 'syncing';
+    updateCloudPill();
+    try {
+      await sdkModules.fsMod.setDoc(ref, {
+        ...state,
+        updatedAt: state.updatedAt || new Date().toISOString(),
+        syncedBy: currentUser.email || currentUser.uid
+      });
+      cloud.lastSyncedAt = new Date().toISOString();
+      syncStatus = 'synced';
+      saveCloud();
+      if (activeTab === 'records') renderRecordsTab();
+      if (!silent) showToast('已成功上傳至 Google 雲端');
+    } catch (err) {
+      syncStatus = 'error';
+      updateCloudPill();
+      if (!silent) {
+        const msg = err?.code === 'permission-denied'
+          ? '權限不足，請確認 Firestore Rules 已允許 beautyData'
+          : (err?.message || err);
+        showToast(`雲端上傳失敗：${msg}`);
+      }
+    }
+  }
+  window.pushToCloud = pushToCloud;
+
+  async function pullFromCloud() {
+    const ready = await ensureFirebase();
+    if (!ready || !currentUser) {
+      showToast('請先登入 Google 帳號');
+      return;
+    }
+    const ref = getUserDocRef();
+    if (!ref) return;
+    syncStatus = 'syncing';
+    updateCloudPill();
+    try {
+      const snap = await sdkModules.fsMod.getDoc(ref);
+      if (!snap.exists()) {
+        showToast('雲端目前暫無美容院紀錄，可先按「上傳到雲端」');
+        syncStatus = 'idle';
+        updateCloudPill();
+        return;
+      }
+      const data = snap.data();
+      if (!data || !Array.isArray(data.plans)) {
+        showToast('雲端資料格式不符');
+        syncStatus = 'idle';
+        updateCloudPill();
+        return;
+      }
+      if (!confirm(`確定由雲端下載並覆蓋目前裝置資料？（雲端共有 ${data.plans.length} 個 Plan，${(data.transactions || []).length} 筆紀錄）`)) {
+        syncStatus = 'idle';
+        updateCloudPill();
+        return;
+      }
+      state = {
+        ...defaultState(),
+        ...data,
+        settings: { ...defaultState().settings, ...(data.settings || {}) },
+        salons: Array.isArray(data.salons) ? data.salons : [],
+        plans: Array.isArray(data.plans) ? data.plans : [],
+        transactions: Array.isArray(data.transactions) ? data.transactions : []
+      };
+      cloud.lastSyncedAt = new Date().toISOString();
+      syncStatus = 'synced';
+      saveCloud();
+      saveState(true);
+      closeModal();
+      showToast('已從 Google 雲端還原資料');
+    } catch (err) {
+      syncStatus = 'error';
+      updateCloudPill();
+      const msg = err?.code === 'permission-denied'
+        ? '權限不足，請確認 Firestore Rules 已允許 beautyData'
+        : (err?.message || err);
+      showToast(`雲端讀取失敗：${msg}`);
+    }
+  }
+  window.pullFromCloud = pullFromCloud;
+
+  window.openCloudModal = function() {
+    const userBlock = currentUser ? `
+      <div class="calc-preview" style="align-items:center;margin-bottom:12px;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:12px;opacity:0.8;">已登入 Google 帳號</div>
+          <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(currentUser.displayName || currentUser.email || 'Google 用戶')}</div>
+          ${currentUser.displayName && currentUser.email ? `<div style="font-size:11.5px;opacity:0.8;">${esc(currentUser.email)}</div>` : ''}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" onclick="signOutGoogle()">登出</button>
+      </div>
+      <div class="setting-row" style="margin-bottom:10px;">
+        <div>
+          <div class="setting-title">資料異動時自動同步</div>
+          <div class="setting-desc">${cloud.lastSyncedAt ? `上次同步：${formatTime(cloud.lastSyncedAt)}` : '每次新增或修改後自動備份至雲端'}</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" ${cloud.autoSync ? 'checked' : ''} onchange="toggleAutoSync(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="btn-grid-2" style="margin-top:0;">
+        <button type="button" class="btn btn-primary" onclick="pushToCloud(false)">立即上傳到雲端</button>
+        <button type="button" class="btn btn-soft" onclick="pullFromCloud()">從雲端下載覆蓋</button>
+      </div>
+    ` : `
+      <div class="guide-box">
+        已連接現有的 Firebase 專案（<code>my-travel-handbook-13c34</code>），資料將獨立儲存於 <code>users/{UID}/beautyData/main</code>，不會影響原本旅遊手帳的資料。
+      </div>
+      <button type="button" class="btn btn-primary btn-block" onclick="signInWithGoogle()">
+        使用 Google 帳號登入並同步
+      </button>
+    `;
+
+    const html = `
+      ${userBlock}
+      <details style="margin-top:12px;font-size:12px;color:var(--text-muted);">
+        <summary style="cursor:pointer;font-weight:600;padding:4px 0;">如遇「權限不足」如何處理？（Firestore 規則參考）</summary>
+        <div class="guide-box" style="margin-top:6px;margin-bottom:0;">
+          於 Firebase Console → Firestore Database → 規則，加入以下段落（與原本 <code>travelData</code> 並列）：
+          <pre style="margin:6px 0 0;padding:8px;background:#EBF1EC;border-radius:8px;overflow-x:auto;font-size:11px;line-height:1.45;color:var(--text);">match /users/{userId}/beautyData/{docId} {
+  allow read, write: if request.auth != null
+    && request.auth.uid == userId;
+}</pre>
+        </div>
+      </details>
+      <div class="divider"></div>
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px;">離線備份（Google Drive / iCloud / 檔案）</div>
+      <div class="btn-grid-2" style="margin-top:0;">
+        <button type="button" class="btn btn-outline" onclick="exportBackup()">匯出／分享 JSON</button>
+        <button type="button" class="btn btn-outline" onclick="triggerImport()">匯入 JSON 檔案</button>
+      </div>
+    `;
+    openModal('Google 帳號雲端同步', html);
+  };
+
+  /* Backup Export / Import (Mobile Share API friendly) */
+  window.exportBackup = async function() {
+    const jsonStr = JSON.stringify(state, null, 2);
+    const filename = `beauty_plans_backup_${todayStr()}.json`;
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const file = new File([blob], filename, { type: 'application/json' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'My Beauty Diary 備份' });
+        showToast('已開啟系統分享（可存到雲端硬碟）');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('已下載 JSON 備份檔案');
+  };
+
+  window.triggerImport = function() {
+    document.getElementById('importFileInput').click();
+  };
+
+  window.handleImportFile = function(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (!data || !Array.isArray(data.plans)) {
+          showToast('檔案格式不正確');
+          return;
+        }
+        if (!confirm(`確定匯入並覆蓋現有資料？（共有 ${data.plans.length} 個 Plan，${(data.transactions || []).length} 筆紀錄）`)) return;
+        state = {
+          ...defaultState(),
+          ...data,
+          settings: { ...defaultState().settings, ...(data.settings || {}) },
+          salons: Array.isArray(data.salons) ? data.salons : [],
+          plans: Array.isArray(data.plans) ? data.plans : [],
+          transactions: Array.isArray(data.transactions) ? data.transactions : []
+        };
+        saveState();
+        closeModal();
+        showToast('備份匯入成功');
+      } catch {
+        showToast('無法讀取備份檔案');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  /* Demo Data & Clear */
+  window.loadDemoData = function() {
+    if (state.plans.length > 0 && !confirm('載入示範資料會覆蓋現有資料，確定繼續？')) return;
+    const s1 = 'sal_demo_1', s2 = 'sal_demo_2';
+    const dToday = todayStr();
+    const dSoon = new Date(Date.now() + 18 * 86400000).toISOString().slice(0, 10);
+    const dNextYear = new Date(Date.now() + 300 * 86400000).toISOString().slice(0, 10);
+    state = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      settings: { ...state.settings },
+      salons: [
+        { id: s1, name: '悅美肌美學' },
+        { id: s2, name: 'Lumi Spa' }
+      ],
+      plans: [
+        { id: 'plan_d1', mode: 'session', salonId: s1, name: '皮秒嫩膚去斑 10次', currency: 'MOP', purchaseDate: '2026-08-15', expiryDate: dNextYear, initialSessions: 10, initialPaid: 6800, note: '每次建議間隔 4 星期' },
+        { id: 'plan_d2', mode: 'session', salonId: s2, name: '深層水氧清潔', currency: 'MOP', purchaseDate: '2026-04-02', expiryDate: dSoon, initialSessions: 6, initialPaid: 2400, note: '到期前要記得預約' },
+        { id: 'plan_d3', mode: 'vip', salonId: s1, name: 'VIP 金卡儲值', currency: 'MOP', purchaseDate: '2026-10-01', expiryDate: dNextYear, initialPaid: 10000, initialBonus: 2000, defaultDiscount: 8, note: '正價療程 8 折，節日贈送 2000' }
+      ],
+      transactions: [
+        { id: 'tx_d1', planId: 'plan_d1', type: 'session_use', date: dToday, sessions: 1, extraCost: 280, beautician: 'Amy', note: '加購修復面膜', createdAt: new Date().toISOString() },
+        { id: 'tx_d2', planId: 'plan_d1', type: 'session_use', date: '2026-11-12', sessions: 2, extraCost: 0, beautician: 'Amy', note: '面部連頸部', createdAt: new Date().toISOString() },
+        { id: 'tx_d3', planId: 'plan_d2', type: 'session_use', date: '2026-11-28', sessions: 5, extraCost: 0, beautician: 'Kiki', note: '前五次合計', createdAt: new Date().toISOString() },
+        { id: 'tx_d4', planId: 'plan_d3', type: 'vip_spend', date: dToday, itemName: '緊緻射頻護理', amount: 1440, extraCost: 0, beautician: 'Amy', note: '原價 1800 × 8折', createdAt: new Date().toISOString() },
+        { id: 'tx_d5', planId: 'plan_d3', type: 'vip_spend', date: '2026-10-20', itemName: '舒緩補水精華導入', amount: 960, extraCost: 0, beautician: 'Suki', note: '效果不錯', createdAt: new Date().toISOString() }
+      ]
+    };
+    saveState();
+    showToast('已載入示範資料');
+  };
+
+  window.confirmClearAll = function() {
+    if (!confirm('確定清空所有 Plan 與紀錄？建議先匯出備份。')) return;
+    state = { ...defaultState(), settings: { ...state.settings } };
+    saveState();
+    showToast('已清空全部資料');
+  };
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  /* Init */
+  renderAll();
+  initCloudOnLoad();
+})();
+</script>
+</body>
+</html>
