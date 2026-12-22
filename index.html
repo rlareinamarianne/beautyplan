@@ -23,6 +23,9 @@
     --accent: #B88E65;
     --accent-soft: #F6EFE6;
     --accent-dark: #8C6640;
+    --trial: #9B869E;
+    --trial-soft: #F3EEF4;
+    --trial-dark: #6D5A70;
     --extra: #7B8FA1;
     --extra-soft: #EBF0F4;
     --danger: #C86B61;
@@ -870,7 +873,7 @@
     -webkit-backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     z-index: 50;
   }
 
@@ -1017,10 +1020,14 @@
     margin-bottom: 14px;
   }
 
+  .segmented.segmented-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   .seg-btn {
-    padding: 9px 10px;
+    padding: 9px 8px;
     border-radius: 9px;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--text-muted);
     transition: all 0.15s ease;
@@ -1033,6 +1040,14 @@
   }
 
   .seg-btn.vip.active { color: var(--accent-dark); }
+  .seg-btn.trial.active { color: var(--trial-dark); }
+  .calc-preview.trial { background: var(--trial-soft); color: var(--trial-dark); }
+  .plan-card.trial::before { background: var(--trial); }
+  .plan-card.trial .plan-big { color: var(--trial-dark); }
+  .badge.trial { background: var(--trial-soft); color: var(--trial-dark); }
+  .btn-trial { background: var(--trial); color: #fff; }
+  .btn-soft-trial { background: var(--trial-soft); color: var(--trial-dark); }
+  .pill.trial-active { background: var(--trial); border-color: var(--trial); color: #fff; }
 
   .calc-preview {
     background: var(--surface-soft);
@@ -1158,6 +1173,8 @@
     <section id="tab-session" class="tab-pane"></section>
     <!-- VIP Balance Plans Tab -->
     <section id="tab-vip" class="tab-pane"></section>
+    <!-- Trial Sessions Tab -->
+    <section id="tab-trial" class="tab-pane"></section>
     <!-- Ledger & Cloud Tab -->
     <section id="tab-records" class="tab-pane"></section>
   </main>
@@ -1169,15 +1186,19 @@
     </button>
     <button type="button" class="nav-item" data-tab="session" onclick="switchTab('session')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/></svg>
-      <span>療程模式</span>
+      <span>療程</span>
     </button>
     <button type="button" class="nav-item" data-tab="vip" onclick="switchTab('vip')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-      <span>VIP 扣款</span>
+      <span>VIP</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="trial" onclick="switchTab('trial')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+      <span>試做</span>
     </button>
     <button type="button" class="nav-item" data-tab="records" onclick="switchTab('records')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-      <span>紀錄與雲端</span>
+      <span>紀錄</span>
     </button>
   </nav>
 </div>
@@ -1231,8 +1252,13 @@
   let filters = {
     sessionStatus: 'active',
     sessionSalon: 'all',
+    sessionSort: 'purchase_desc',
     vipStatus: 'active',
     vipSalon: 'all',
+    vipSort: 'purchase_desc',
+    trialStatus: 'all',
+    trialSalon: 'all',
+    trialSort: 'purchase_desc',
     txSearch: '',
     txType: 'all',
     txMonth: 'all'
@@ -1387,7 +1413,7 @@
         planPaid, tradeInAmount, planValue, extraCost, totalSpent: planPaid + extraCost,
         avgUnitCost, remainingValue, consumedValue, pct
       };
-    } else {
+    } else if (plan.mode === 'vip') {
       const topupPaid = txs.filter(t => t.type === 'vip_topup').reduce((s, t) => s + num(t.paidAmount), 0);
       const topupBonus = txs.filter(t => t.type === 'vip_topup').reduce((s, t) => s + num(t.bonusAmount), 0);
       const deducted = txs.filter(t => t.type === 'vip_spend').reduce((s, t) => s + num(t.amount), 0);
@@ -1415,6 +1441,16 @@
         remainingBalance, effectiveRatio, effectiveDiscount,
         remainingPrincipalValue, consumedValue, pct
       };
+    } else {
+      const trialPaid = num(plan.initialPaid);
+      const isDone = plan.trialDone !== false;
+      return {
+        txs, dLeft: null, isExpired: false, isExpiringSoon: false, isDone, isLow: false,
+        trialPaid, totalSpent: trialPaid,
+        remainingValue: isDone ? 0 : trialPaid,
+        consumedValue: isDone ? trialPaid : 0,
+        pct: isDone ? 0 : 100
+      };
     }
   }
 
@@ -1422,6 +1458,7 @@
     return {
       sessionPlanPaid: 0,
       vipPaid: 0,
+      trialPaid: 0,
       totalExtra: 0,
       totalSpent: 0,
       remainingValue: 0,
@@ -1458,19 +1495,25 @@
         b.remainingValue += m.remainingValue;
         b.consumedValue += m.consumedValue;
         b.salonMap[sName].amount += m.planPaid + m.extraCost;
-      } else {
+      } else if (p.mode === 'vip') {
         b.vipPaid += m.totalPaid;
         b.totalExtra += m.extraCost;
         b.remainingValue += m.remainingPrincipalValue;
         b.consumedValue += m.consumedValue;
         b.salonMap[sName].amount += m.totalPaid + m.extraCost;
+      } else {
+        b.trialPaid += m.trialPaid;
+        b.remainingValue += m.remainingValue;
+        b.consumedValue += m.consumedValue;
+        b.salonMap[sName].amount += m.trialPaid;
       }
 
       if ((p.purchaseDate || '').slice(0, 7) === nowMonth) {
         b.thisMonthOutflow += num(p.initialPaid);
+        if (p.mode === 'trial' && m.isDone) b.thisMonthSessions += 1;
       }
 
-      if (!m.isDone) {
+      if (p.mode !== 'trial' && !m.isDone) {
         if (m.isExpired) {
           alerts.push({ level: 'danger', text: `「${p.name}」已過期（剩 ${p.mode === 'session' ? `${fmtNum(m.remainingSessions)} 次` : fmtMoney(m.remainingBalance, p.currency)}）` });
         } else if (m.isExpiringSoon) {
@@ -1502,7 +1545,7 @@
     const availableCurrencies = CURRENCIES.filter(c => byCurrency[c]);
     for (const c of availableCurrencies) {
       const b = byCurrency[c];
-      b.totalSpent = b.sessionPlanPaid + b.vipPaid + b.totalExtra;
+      b.totalSpent = b.sessionPlanPaid + b.vipPaid + b.trialPaid + b.totalExtra;
       b.salons = Object.values(b.salonMap).filter(s => s.amount > 0).sort((a, b2) => b2.amount - a.amount);
     }
 
@@ -1537,6 +1580,7 @@
     renderDashboard();
     renderSessionTab();
     renderVipTab();
+    renderTrialTab();
     renderRecordsTab();
   }
 
@@ -1579,8 +1623,8 @@
   }
   window.setDisplayCurrency = setDisplayCurrency;
 
-  function renderDonutSVG(sessionAmt, vipAmt, extraAmt, planCount = state.plans.length) {
-    const total = sessionAmt + vipAmt + extraAmt;
+  function renderDonutSVG(sessionAmt, vipAmt, trialAmt, extraAmt, planCount = state.plans.length) {
+    const total = sessionAmt + vipAmt + trialAmt + extraAmt;
     if (total <= 0) {
       return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="#E6ECE8" stroke-width="14"/></svg>
         <div class="donut-center"><span>尚無數據</span><strong>0</strong></div>`;
@@ -1589,15 +1633,17 @@
     const c = 2 * Math.PI * r;
     const sLen = (sessionAmt / total) * c;
     const vLen = (vipAmt / total) * c;
+    const tLen = (trialAmt / total) * c;
     const eLen = (extraAmt / total) * c;
 
     return `<svg viewBox="0 0 100 100">
       <circle cx="50" cy="50" r="${r}" fill="none" stroke="#EBF1EC" stroke-width="14"/>
       <circle cx="50" cy="50" r="${r}" fill="none" stroke="#5E7F6B" stroke-width="14" stroke-dasharray="${sLen} ${c}" stroke-dashoffset="0"/>
       <circle cx="50" cy="50" r="${r}" fill="none" stroke="#B88E65" stroke-width="14" stroke-dasharray="${vLen} ${c}" stroke-dashoffset="${-sLen}"/>
-      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#7B8FA1" stroke-width="14" stroke-dasharray="${eLen} ${c}" stroke-dashoffset="${-(sLen + vLen)}"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#9B869E" stroke-width="14" stroke-dasharray="${tLen} ${c}" stroke-dashoffset="${-(sLen + vLen)}"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#7B8FA1" stroke-width="14" stroke-dasharray="${eLen} ${c}" stroke-dashoffset="${-(sLen + vLen + tLen)}"/>
     </svg>
-    <div class="donut-center"><span>共 ${planCount} 個</span><strong>${fmtShortNum(total)}</strong></div>`;
+    <div class="donut-center"><span>共 ${planCount} 項</span><strong>${fmtShortNum(total)}</strong></div>`;
   }
 
   function renderDashboard() {
@@ -1679,7 +1725,7 @@
         </div>
         <div class="breakdown-grid">
           <div class="donut-wrap">
-            ${renderDonutSVG(t.sessionPlanPaid, t.vipPaid, t.totalExtra, t.planCount)}
+            ${renderDonutSVG(t.sessionPlanPaid, t.vipPaid, t.trialPaid, t.totalExtra, t.planCount)}
           </div>
           <div class="legend-list">
             <div class="legend-item">
@@ -1689,6 +1735,10 @@
             <div class="legend-item">
               <span class="legend-left"><span class="legend-swatch" style="background:var(--accent)"></span>VIP 實付儲值</span>
               <span class="legend-val">${fmtShortNum(t.vipPaid)}</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-left"><span class="legend-swatch" style="background:var(--trial)"></span>單次試做金額</span>
+              <span class="legend-val">${fmtShortNum(t.trialPaid)}</span>
             </div>
             <div class="legend-item">
               <span class="legend-left"><span class="legend-swatch" style="background:var(--extra)"></span>額外加購／差額</span>
@@ -1766,9 +1816,19 @@
     el.innerHTML = html;
   }
 
+  function comparePurchaseDate(aDate, bDate, dir) {
+    const a = aDate || '';
+    const b = bDate || '';
+    if (!a && !b) return 0;
+    if (!a) return 1;
+    if (!b) return -1;
+    return dir === 'purchase_asc' ? a.localeCompare(b) : b.localeCompare(a);
+  }
+
   function renderPlanFilters(mode) {
     const statusKey = mode === 'session' ? 'sessionStatus' : 'vipStatus';
     const salonKey = mode === 'session' ? 'sessionSalon' : 'vipSalon';
+    const sortKey = mode === 'session' ? 'sessionSort' : 'vipSort';
     const activeCls = mode === 'session' ? 'active' : 'vip-active';
     const statuses = [
       ['active', '進行中'],
@@ -1781,6 +1841,11 @@
         ${statuses.map(([val, label]) => `
           <button type="button" class="pill ${filters[statusKey] === val ? activeCls : ''}" onclick="setPlanFilter('${mode}','${val}')">${label}</button>
         `).join('')}
+        <select class="inline-select" onchange="setPlanSort('${mode}', this.value)" aria-label="排序方式">
+          <option value="purchase_desc" ${filters[sortKey] === 'purchase_desc' ? 'selected' : ''}>最新購買</option>
+          <option value="purchase_asc" ${filters[sortKey] === 'purchase_asc' ? 'selected' : ''}>最早購買</option>
+          <option value="expiry_asc" ${filters[sortKey] === 'expiry_asc' ? 'selected' : ''}>最快到期</option>
+        </select>
         ${state.salons.length > 0 ? `
           <select class="inline-select" onchange="setSalonFilter('${mode}', this.value)" aria-label="篩選店家">
             <option value="all" ${filters[salonKey] === 'all' ? 'selected' : ''}>全部美容院</option>
@@ -1801,9 +1866,20 @@
     renderAll();
   };
 
+  window.setPlanSort = function(mode, val) {
+    filters[mode === 'session' ? 'sessionSort' : 'vipSort'] = val;
+    renderAll();
+  };
+
+  window.setTrialSort = function(val) {
+    filters.trialSort = val;
+    renderTrialTab();
+  };
+
   function getFilteredPlans(mode) {
     const statusVal = filters[mode === 'session' ? 'sessionStatus' : 'vipStatus'];
     const salonVal = filters[mode === 'session' ? 'sessionSalon' : 'vipSalon'];
+    const sortVal = filters[mode === 'session' ? 'sessionSort' : 'vipSort'] || 'purchase_desc';
     return state.plans
       .filter(p => p.mode === mode)
       .filter(p => salonVal === 'all' || p.salonId === salonVal)
@@ -1814,6 +1890,12 @@
         if (statusVal === 'done') return m.isDone;
         if (statusVal === 'expired') return m.isExpired && !m.isDone;
         return true;
+      })
+      .sort((a, b) => {
+        if (sortVal === 'expiry_asc') {
+          return (a.m.dLeft ?? 99999) - (b.m.dLeft ?? 99999);
+        }
+        return comparePurchaseDate(a.p.purchaseDate, b.p.purchaseDate, sortVal);
       });
   }
 
@@ -1958,6 +2040,104 @@
     }
     el.innerHTML = html;
   }
+
+  function renderTrialTab() {
+    const el = document.getElementById('tab-trial');
+    if (!el) return;
+    const allTrials = state.plans.filter(p => p.mode === 'trial');
+    const statusVal = filters.trialStatus || 'all';
+    const salonVal = filters.trialSalon || 'all';
+
+    const sortVal = filters.trialSort || 'purchase_desc';
+
+    const list = allTrials
+      .filter(p => salonVal === 'all' || p.salonId === salonVal)
+      .filter(p => {
+        if (statusVal === 'all') return true;
+        if (statusVal === 'done') return p.trialDone !== false;
+        if (statusVal === 'pending') return p.trialDone === false;
+        return true;
+      })
+      .sort((a, b) => comparePurchaseDate(a.purchaseDate, b.purchaseDate, sortVal));
+
+    let html = `
+      <div class="section-head" style="margin-top:0;">
+        <h2 class="section-title">單次試做（${allTrials.length}）</h2>
+        <button type="button" class="btn btn-sm btn-trial" onclick="openPlanModal(null, 'trial')">＋ 新增試做</button>
+      </div>
+      <div class="filter-bar">
+        ${[['all', '全部'], ['pending', '待體驗'], ['done', '已完成']].map(([v, l]) =>
+          `<button type="button" class="pill ${statusVal === v ? 'trial-active' : ''}" onclick="setTrialFilter('${v}')">${l}</button>`
+        ).join('')}
+        <select class="inline-select" onchange="setTrialSort(this.value)" aria-label="排序方式">
+          <option value="purchase_desc" ${sortVal === 'purchase_desc' ? 'selected' : ''}>最新試做</option>
+          <option value="purchase_asc" ${sortVal === 'purchase_asc' ? 'selected' : ''}>最早試做</option>
+        </select>
+        ${state.salons.length > 0 ? `
+          <select class="inline-select" onchange="setTrialSalon(this.value)" aria-label="篩選店家">
+            <option value="all" ${salonVal === 'all' ? 'selected' : ''}>全部美容院</option>
+            ${state.salons.map(s => `<option value="${s.id}" ${salonVal === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+          </select>
+        ` : ''}
+      </div>
+    `;
+
+    if (list.length === 0) {
+      html += `
+        <div class="empty-state">
+          <div class="empty-emoji">✨</div>
+          <div class="empty-title">${allTrials.length === 0 ? '尚未新增試做紀錄' : '此篩選條件下暫無試做紀錄'}</div>
+          <div class="empty-desc">記錄單次體驗價格、日期、美容師與感受，並自動計入總花費統計。</div>
+          ${allTrials.length === 0 ? `<button type="button" class="btn btn-trial" onclick="openPlanModal(null, 'trial')">新增試做紀錄</button>` : ''}
+        </div>
+      `;
+    } else {
+      html += list.map(p => {
+        const done = p.trialDone !== false;
+        return `
+          <article class="plan-card trial ${done ? 'done' : ''}">
+            <div class="plan-top">
+              <div style="min-width:0;flex:1;">
+                <div class="plan-badges">
+                  <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
+                  <span class="badge trial">${esc(p.currency)}</span>
+                  <span class="badge ${done ? 'done' : 'warn'}">${done ? '已完成' : '待體驗'}</span>
+                  <span class="badge salon">${esc(p.purchaseDate || '早期紀錄')}</span>
+                </div>
+                <h3 class="plan-name">${esc(p.name)}</h3>
+              </div>
+              <div class="plan-main-num">
+                <div class="plan-big">${fmtShortNum(p.initialPaid)}</div>
+                <div class="plan-big-sub">${num(p.initialPaid) === 0 ? '免費體驗' : '實付金額'}</div>
+              </div>
+            </div>
+            ${(p.beautician || p.note) ? `
+              <div style="font-size:12.5px;color:var(--text-muted);margin:6px 0 11px;line-height:1.5;">
+                ${p.beautician ? `<div>美容師：${esc(p.beautician)}</div>` : ''}
+                ${p.note ? `<div>${esc(p.note)}</div>` : ''}
+              </div>
+            ` : ''}
+            <div class="plan-actions">
+              <button type="button" class="btn ${done ? 'btn-soft-trial' : 'btn-trial'}" onclick="toggleTrialDone('${p.id}')">${done ? '設為待體驗' : '標記已完成'}</button>
+              <button type="button" class="btn btn-outline" onclick="openPlanModal('${p.id}')">編輯</button>
+              <button type="button" class="btn btn-danger" onclick="deletePlan('${p.id}')">刪除</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+    el.innerHTML = html;
+  }
+
+  window.setTrialFilter = function(v) { filters.trialStatus = v; renderTrialTab(); };
+  window.setTrialSalon = function(v) { filters.trialSalon = v; renderTrialTab(); };
+  window.toggleTrialDone = function(id) {
+    const p = state.plans.find(x => x.id === id);
+    if (!p) return;
+    p.trialDone = !(p.trialDone !== false);
+    saveState();
+    showToast(p.trialDone ? '已標記為已完成' : '已設為待體驗');
+  };
 
   function renderTxItem(tx, showActions = true) {
     const p = state.plans.find(x => x.id === tx.planId);
@@ -2170,9 +2350,10 @@
     const html = `
       <form id="planForm" onsubmit="submitPlanForm(event, '${existing ? existing.id : ''}')">
         ${existing ? '' : `
-          <div class="segmented">
-            <button type="button" class="seg-btn ${mode === 'session' ? 'active' : ''}" data-mode="session" onclick="switchPlanModalMode('session')">療程模式（計次）</button>
-            <button type="button" class="seg-btn vip ${mode === 'vip' ? 'active' : ''}" data-mode="vip" onclick="switchPlanModalMode('vip')">VIP 扣款（儲值）</button>
+          <div class="segmented segmented-3">
+            <button type="button" class="seg-btn ${mode === 'session' ? 'active' : ''}" data-mode="session" onclick="switchPlanModalMode('session')">療程模式</button>
+            <button type="button" class="seg-btn vip ${mode === 'vip' ? 'active' : ''}" data-mode="vip" onclick="switchPlanModalMode('vip')">VIP 扣款</button>
+            <button type="button" class="seg-btn trial ${mode === 'trial' ? 'active' : ''}" data-mode="trial" onclick="switchPlanModalMode('trial')">單次試做</button>
           </div>
         `}
         <input type="hidden" name="mode" id="pf_mode" value="${mode}">
@@ -2184,8 +2365,8 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" id="pf_name_label">${mode === 'session' ? '療程名稱 *' : 'VIP 帳戶／卡名稱 *'}</label>
-          <input type="text" class="form-control" name="name" required placeholder="${mode === 'session' ? '例如：皮秒去斑 10 次' : '例如：VIP 金卡儲值'}" value="${esc(existing ? existing.name : '')}">
+          <label class="form-label" id="pf_name_label">${mode === 'session' ? '療程名稱 *' : (mode === 'vip' ? 'VIP 帳戶／卡名稱 *' : '試做項目名稱 *')}</label>
+          <input type="text" class="form-control" name="name" id="pf_name_input" required placeholder="${mode === 'session' ? '例如：皮秒去斑 10 次' : (mode === 'vip' ? '例如：VIP 金卡儲值' : '例如：水光肌單次體驗')}" value="${esc(existing ? existing.name : '')}">
         </div>
 
         <div class="form-row">
@@ -2198,8 +2379,8 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">購買日期</label>
-            <input type="date" class="form-control" name="purchaseDate" value="${esc(existing?.purchaseDate || todayStr())}">
+            <label class="form-label" id="pf_date_label">${mode === 'trial' ? '試做日期（可留空）' : '購買日期'}</label>
+            <input type="date" class="form-control" name="purchaseDate" value="${esc(existing ? (existing.purchaseDate || '') : todayStr())}">
           </div>
         </div>
 
@@ -2235,10 +2416,31 @@
           </div>
         </div>
 
-        <div class="calc-preview ${mode === 'vip' ? 'vip' : ''}" id="pf_preview"></div>
+        <!-- Trial Fields -->
+        <div id="pf_trial_fields" style="display:${mode === 'trial' ? 'block' : 'none'}">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">試做實付金額 *</label>
+              <input type="number" step="0.01" min="0" class="form-control" name="trialPaid" id="pf_trial_paid" placeholder="0（免費體驗可填 0）" value="${esc(existing?.mode === 'trial' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">試做狀態</label>
+              <select class="form-control" name="trialStatus" id="pf_trial_done" onchange="updatePlanPreview()">
+                <option value="done" ${(existing?.trialDone !== false) ? 'selected' : ''}>已完成</option>
+                <option value="pending" ${(existing?.trialDone === false) ? 'selected' : ''}>待體驗</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">美容師 <span class="opt">(選填)</span></label>
+            <input type="text" class="form-control" name="trialBeautician" placeholder="姓名" value="${esc(existing?.beautician || '')}">
+          </div>
+        </div>
+
+        <div class="calc-preview ${mode === 'vip' ? 'vip' : (mode === 'trial' ? 'trial' : '')}" id="pf_preview"></div>
 
         ${existing ? '' : `
-          <div id="pf_tradein_wrap" style="background:#F7F9F7;border:1px dashed #C7D4CB;border-radius:12px;padding:11px 12px;margin-bottom:13px;">
+          <div id="pf_tradein_wrap" style="display:${mode === 'trial' ? 'none' : 'block'};background:#F7F9F7;border:1px dashed #C7D4CB;border-radius:12px;padding:11px 12px;margin-bottom:13px;">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--primary-dark);cursor:pointer;">
               <input type="checkbox" name="useTradeIn" id="pf_use_tradein" onchange="toggleTradeInSection(this.checked)">
               使用舊方案折抵金額（不重複計算累計總花費）
@@ -2265,7 +2467,7 @@
           </div>
         `}
 
-        <div class="form-group">
+        <div class="form-group" id="pf_expiry_wrap" style="display:${mode === 'trial' ? 'none' : 'block'}">
           <label class="form-label">有效期限 <span class="opt">(留空代表無期限)</span></label>
           <input type="date" class="form-control" name="expiryDate" value="${esc(existing?.expiryDate || '')}">
         </div>
@@ -2374,11 +2576,20 @@
     });
     document.getElementById('pf_session_fields').style.display = mode === 'session' ? 'block' : 'none';
     document.getElementById('pf_vip_fields').style.display = mode === 'vip' ? 'block' : 'none';
-    document.getElementById('pf_name_label').textContent = mode === 'session' ? '療程名稱 *' : 'VIP 帳戶／卡名稱 *';
+    document.getElementById('pf_trial_fields').style.display = mode === 'trial' ? 'block' : 'none';
+    const tradeInWrap = document.getElementById('pf_tradein_wrap');
+    if (tradeInWrap) tradeInWrap.style.display = mode === 'trial' ? 'none' : (document.getElementById('pf_tradein_plan')?.options.length > 1 ? 'block' : 'none');
+    const expiryWrap = document.getElementById('pf_expiry_wrap');
+    if (expiryWrap) expiryWrap.style.display = mode === 'trial' ? 'none' : 'block';
+    const dateLabel = document.getElementById('pf_date_label');
+    if (dateLabel) dateLabel.textContent = mode === 'trial' ? '試做日期（可留空）' : '購買日期';
+    document.getElementById('pf_name_label').textContent = mode === 'session' ? '療程名稱 *' : (mode === 'vip' ? 'VIP 帳戶／卡名稱 *' : '試做項目名稱 *');
+    const nameInput = document.getElementById('pf_name_input');
+    if (nameInput) nameInput.placeholder = mode === 'session' ? '例如：皮秒去斑 10 次' : (mode === 'vip' ? '例如：VIP 金卡儲值' : '例如：水光肌單次體驗');
     const submitBtn = document.getElementById('pf_submit_btn');
-    submitBtn.className = `btn ${mode === 'vip' ? 'btn-vip' : 'btn-primary'} btn-block`;
+    submitBtn.className = `btn ${mode === 'vip' ? 'btn-vip' : (mode === 'trial' ? 'btn-trial' : 'btn-primary')} btn-block`;
     const preview = document.getElementById('pf_preview');
-    preview.className = `calc-preview ${mode === 'vip' ? 'vip' : ''}`;
+    preview.className = `calc-preview ${mode === 'vip' ? 'vip' : (mode === 'trial' ? 'trial' : '')}`;
     updatePlanPreview();
   };
 
@@ -2387,7 +2598,7 @@
     const cur = document.getElementById('pf_currency')?.value || 'MOP';
     const preview = document.getElementById('pf_preview');
     if (!preview) return;
-    const useTradeIn = Boolean(document.getElementById('pf_use_tradein')?.checked);
+    const useTradeIn = mode !== 'trial' && Boolean(document.getElementById('pf_use_tradein')?.checked);
     const tradeInAmt = useTradeIn ? Math.max(0, num(document.getElementById('pf_tradein_amt')?.value)) : 0;
 
     if (mode === 'session') {
@@ -2398,7 +2609,7 @@
       preview.innerHTML = tradeInAmt > 0
         ? `<span>實付 <strong>${fmtMoney(p, cur)}</strong> ＋ 折抵 <strong>${fmtShortNum(tradeInAmt)}</strong></span><span>平均單次：<strong>${fmtMoney(avg, cur)}/次</strong></span>`
         : `<span>總投入：<strong>${fmtMoney(p, cur)}</strong></span><span>平均單次：<strong>${fmtMoney(avg, cur)}/次</strong></span>`;
-    } else {
+    } else if (mode === 'vip') {
       const p = num(document.getElementById('pf_vip_paid')?.value);
       const b = num(document.getElementById('pf_vip_bonus')?.value);
       const total = p + tradeInAmt + b;
@@ -2407,6 +2618,10 @@
       preview.innerHTML = tradeInAmt > 0
         ? `<span>總額 <strong>${fmtMoney(total, cur)}</strong>（含折抵 ${fmtShortNum(tradeInAmt)}）</span><span>實際折數：<strong>${total > 0 ? ratio.toFixed(2).replace(/\.00$/, '') : 10} 折</strong></span>`
         : `<span>初始總餘額：<strong>${fmtMoney(total, cur)}</strong></span><span>實際折數：<strong>${total > 0 ? ratio.toFixed(2).replace(/\.00$/, '') : 10} 折</strong></span>`;
+    } else {
+      const p = num(document.getElementById('pf_trial_paid')?.value);
+      const done = document.getElementById('pf_trial_done')?.value !== 'pending';
+      preview.innerHTML = `<span>試做實付：<strong>${fmtMoney(p, cur)}</strong></span><span>狀態：<strong>${done ? '已完成' : '待體驗'}</strong></span>`;
     }
   };
 
@@ -2421,27 +2636,31 @@
       salonId,
       name: (f.get('name') || '').trim(),
       currency: f.get('currency') || 'MOP',
-      purchaseDate: f.get('purchaseDate') || todayStr(),
-      expiryDate: f.get('expiryDate') || '',
+      purchaseDate: mode === 'trial' ? (f.get('purchaseDate') || '') : (f.get('purchaseDate') || todayStr()),
+      expiryDate: mode === 'trial' ? '' : (f.get('expiryDate') || ''),
       note: (f.get('note') || '').trim()
     };
 
     if (mode === 'session') {
       data.initialSessions = Math.max(0.5, num(f.get('initialSessions'), 1));
       data.initialPaid = Math.max(0, num(f.get('initialPaid'), 0));
-    } else {
+    } else if (mode === 'vip') {
       data.initialPaid = Math.max(0, num(f.get('vipPaid'), 0));
       data.initialBonus = Math.max(0, num(f.get('vipBonus'), 0));
       const d = num(f.get('defaultDiscount'), 0);
       data.defaultDiscount = d > 0 && d <= 10 ? d : 10;
+    } else {
+      data.initialPaid = Math.max(0, num(f.get('trialPaid'), 0));
+      data.trialDone = f.get('trialStatus') !== 'pending';
+      data.beautician = (f.get('trialBeautician') || '').trim();
     }
 
     if (existingId) {
       const idx = state.plans.findIndex(p => p.id === existingId);
       if (idx !== -1) state.plans[idx] = { ...state.plans[idx], ...data };
-      showToast('已更新 Plan');
+      showToast(mode === 'trial' ? '已更新試做紀錄' : '已更新 Plan');
     } else {
-      const useTradeIn = f.get('useTradeIn') === 'on';
+      const useTradeIn = mode !== 'trial' && f.get('useTradeIn') === 'on';
       const oldPlanId = f.get('tradeInPlanId') || '';
       const oldPlan = useTradeIn && oldPlanId ? state.plans.find(x => x.id === oldPlanId) : null;
       const tradeInQty = oldPlan ? Math.max(0, num(f.get('tradeInQty'), 0)) : 0;
@@ -2468,8 +2687,8 @@
       }
 
       state.plans.unshift(data);
-      showToast(oldPlan ? '已建立新方案並完成舊方案折抵' : '已建立新 Plan');
-      switchTab(mode === 'session' ? 'session' : 'vip');
+      showToast(mode === 'trial' ? '已新增試做紀錄' : (oldPlan ? '已建立新方案並完成舊方案折抵' : '已建立新 Plan'));
+      switchTab(mode);
     }
     closeModal();
     saveState();
