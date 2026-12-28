@@ -189,6 +189,21 @@
 
   .add-btn:active { transform: scale(0.94); background: var(--primary-dark); }
 
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(45, 65, 53, 0.04);
+    transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+  }
+  .icon-btn:active { transform: scale(0.94); background: var(--surface-soft); color: var(--primary-dark); }
+
   /* Main Container */
   main {
     padding: 14px 16px 12px;
@@ -1133,12 +1148,107 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s ease, transform 0.2s ease;
-    z-index: 200;
-    max-width: 90vw;
-    text-align: center;
+    z-index: 220;
+    max-width: 92vw;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
   }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+  .toast-action {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .toast-action:active { background: rgba(255, 255, 255, 0.34); }
 
+  /* Custom Confirm Dialog */
+  .confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(24, 34, 28, 0.52);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    z-index: 160;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .confirm-backdrop.open { display: flex; }
+  .confirm-dialog {
+    width: 100%;
+    max-width: 360px;
+    background: var(--surface);
+    border-radius: 18px;
+    padding: 20px 18px 16px;
+    box-shadow: var(--shadow-lg);
+    animation: slideUp 0.18s ease;
+  }
+  .confirm-title {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .confirm-msg {
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.55;
+    white-space: pre-line;
+  }
+  .confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  /* Upcoming Appointments & Salon Management */
+  .appt-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .appt-item:last-child { border-bottom: none; padding-bottom: 2px; }
+  .appt-item:first-child { padding-top: 2px; }
+  .appt-date-box {
+    min-width: 54px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: var(--surface-soft);
+    color: var(--primary-dark);
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .appt-date-box.soon { background: var(--warning-soft); color: #8A5D16; }
+  .appt-date-md { font-size: 13px; font-weight: 700; line-height: 1.2; }
+  .appt-date-rel { font-size: 10.5px; opacity: 0.85; margin-top: 1px; }
+
+  .salon-manage-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .salon-manage-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .salon-manage-row:first-child { padding-top: 2px; }
+  .salon-manage-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .plan-top.clickable { cursor: pointer; }
   .hint-text { font-size: 12px; color: var(--text-light); margin-top: 4px; }
   .divider { height: 1px; background: var(--border); margin: 14px 0; }
 </style>
@@ -1158,6 +1268,12 @@
       <button type="button" class="cloud-pill" id="cloudPill" onclick="openCloudModal()">
         <span class="cloud-dot"></span>
         <span id="cloudPillText">本地儲存</span>
+      </button>
+      <button type="button" class="icon-btn" onclick="openSettingsModal()" aria-label="系統設定">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
       </button>
       <button type="button" class="add-btn" onclick="openPlanModal()" aria-label="新增 Plan">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
@@ -1216,11 +1332,23 @@
   </div>
 </div>
 
+<!-- Custom Confirm Dialog -->
+<div class="confirm-backdrop" id="confirmBackdrop">
+  <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
+    <h3 class="confirm-title" id="confirmTitle">確認操作</h3>
+    <p class="confirm-msg" id="confirmMsg"></p>
+    <div class="confirm-actions">
+      <button type="button" class="btn btn-outline" id="confirmCancelBtn">取消</button>
+      <button type="button" class="btn btn-primary" id="confirmOkBtn">確定</button>
+    </div>
+  </div>
+</div>
+
 <!-- Hidden File Input for Import -->
 <input type="file" id="importFileInput" accept=".json,application/json" style="display:none" onchange="handleImportFile(event)">
 
 <!-- Toast -->
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (() => {
@@ -1962,6 +2090,56 @@
       </div>
     `;
 
+    // Upcoming Appointments (from transaction nextDate)
+    const today = todayStr();
+    const upcomingAppts = state.transactions
+      .filter(tx => tx.nextDate && tx.nextDate >= today)
+      .map(tx => {
+        const plan = state.plans.find(p => p.id === tx.planId);
+        const [y, mo, d] = tx.nextDate.split('-').map(Number);
+        const [ty, tmo, td] = today.split('-').map(Number);
+        const diffDays = Math.round((Date.UTC(y, mo - 1, d) - Date.UTC(ty, tmo - 1, td)) / 86400000);
+        return {
+          tx,
+          plan,
+          title: tx.itemName || (plan ? plan.name : '美容預約'),
+          salonName: plan ? getSalonName(plan.salonId) : '',
+          diffDays
+        };
+      })
+      .sort((a, b) => a.tx.nextDate.localeCompare(b.tx.nextDate))
+      .slice(0, 5);
+
+    if (upcomingAppts.length > 0) {
+      html += `
+        <div class="section-head">
+          <h2 class="section-title">即將到來的預約（${upcomingAppts.length}）</h2>
+        </div>
+        <div class="card" style="padding:10px 15px;">
+          ${upcomingAppts.map(a => {
+            const rel = a.diffDays === 0 ? '今天' : (a.diffDays === 1 ? '明天' : (a.diffDays === 2 ? '後天' : `${a.diffDays} 天後`));
+            const md = a.tx.nextDate.slice(5).replace('-', '/');
+            const subParts = [];
+            if (a.salonName) subParts.push(a.salonName);
+            if (a.tx.beautician) subParts.push(`美容師: ${a.tx.beautician}`);
+            return `
+              <div class="appt-item">
+                <div class="appt-date-box ${a.diffDays <= 3 ? 'soon' : ''}">
+                  <div class="appt-date-md">${esc(md)}</div>
+                  <div class="appt-date-rel">${esc(rel)}</div>
+                </div>
+                <div class="quick-info">
+                  <div class="quick-title">${esc(a.title)}</div>
+                  <div class="quick-sub">${esc(subParts.join(' · ') || a.tx.nextDate)}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline" data-action="export-ics" data-id="${esc(a.tx.id)}">加入行事曆</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
     // Quick Action Plans (exclude trial plans)
     const activePlans = state.plans
       .filter(p => p.mode !== 'trial')
@@ -2013,6 +2191,84 @@
 
     el.innerHTML = html;
   }
+
+  function icsEscape(str) {
+    return String(str ?? '')
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r?\n/g, '\\n');
+  }
+
+  window.exportAppointmentIcs = async function(txId) {
+    const tx = state.transactions.find(t => t.id === txId);
+    if (!tx || !tx.nextDate) {
+      showToast('找不到預約日期');
+      return;
+    }
+    const plan = state.plans.find(p => p.id === tx.planId);
+    const salonName = plan ? getSalonName(plan.salonId) : '';
+    const title = tx.itemName || (plan ? plan.name : '美容護理預約');
+    const summary = `美容預約：${title}`;
+
+    const [y, mo, d] = tx.nextDate.split('-').map(Number);
+    const dtStart = `${String(y).padStart(4, '0')}${String(mo).padStart(2, '0')}${String(d).padStart(2, '0')}`;
+    const nextDay = new Date(Date.UTC(y, mo - 1, d + 1));
+    const dtEnd = `${nextDay.getUTCFullYear()}${String(nextDay.getUTCMonth() + 1).padStart(2, '0')}${String(nextDay.getUTCDate()).padStart(2, '0')}`;
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+
+    const descParts = [];
+    if (plan) descParts.push(`方案：${plan.name}`);
+    if (salonName) descParts.push(`美容院：${salonName}`);
+    if (tx.beautician) descParts.push(`美容師：${tx.beautician}`);
+    if (tx.note) descParts.push(`備註：${tx.note}`);
+
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//My Beauty Diary//Appointment//ZH',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      `UID:${tx.id}@mybeautydiary`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${dtStart}`,
+      `DTEND;VALUE=DATE:${dtEnd}`,
+      `SUMMARY:${icsEscape(summary)}`,
+      salonName ? `LOCATION:${icsEscape(salonName)}` : '',
+      descParts.length ? `DESCRIPTION:${icsEscape(descParts.join('\n'))}` : '',
+      'BEGIN:VALARM',
+      'TRIGGER:-P1D',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${icsEscape(summary)}`,
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].filter(Boolean);
+
+    const icsContent = lines.join('\r\n');
+    const filename = `beauty_appointment_${tx.nextDate}.ics`;
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const file = new File([blob], filename, { type: 'text/calendar' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: summary });
+        showToast('已開啟行事曆分享');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('已下載行事曆檔案（.ics）');
+  };
 
   function comparePurchaseDate(aDate, bDate, dir) {
     const a = aDate || '';
@@ -2129,7 +2385,7 @@
     } else {
       html += list.map(({ p, m }) => `
         <article class="plan-card ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
-          <div class="plan-top">
+          <div class="plan-top clickable" data-action="plan-detail" data-id="${esc(p.id)}">
             <div style="min-width:0;flex:1;">
               <div class="plan-badges">
                 <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
@@ -2196,7 +2452,7 @@
     } else {
       html += list.map(({ p, m }) => `
         <article class="plan-card vip ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
-          <div class="plan-top">
+          <div class="plan-top clickable" data-action="plan-detail" data-id="${esc(p.id)}">
             <div style="min-width:0;flex:1;">
               <div class="plan-badges">
                 <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
@@ -2488,34 +2744,6 @@
           ? `<div style="text-align:center;padding:22px 8px;color:var(--text-light);font-size:13.5px;">暫無符合條件的紀錄</div>`
           : filtered.map(tx => renderTxItem(tx, true)).join('')}
       </div>
-
-      <div class="section-head">
-        <h2 class="section-title">系統設定</h2>
-      </div>
-      <div class="card">
-        <div class="setting-row">
-          <div>
-            <div class="setting-title">預設貨幣</div>
-            <div class="setting-desc">各幣別獨立統計，不作匯率換算</div>
-          </div>
-          <select class="inline-select" onchange="updateSetting('displayCurrency', this.value)">
-            <option value="MOP" ${state.settings.displayCurrency === 'MOP' ? 'selected' : ''}>MOP 澳門幣</option>
-            <option value="HKD" ${state.settings.displayCurrency === 'HKD' ? 'selected' : ''}>HKD 港幣</option>
-            <option value="CNY" ${state.settings.displayCurrency === 'CNY' ? 'selected' : ''}>CNY 人民幣</option>
-          </select>
-        </div>
-        <div class="setting-row">
-          <div>
-            <div class="setting-title">到期提醒天數</div>
-            <div class="setting-desc">距離到期日前幾日開始提醒</div>
-          </div>
-          <input type="number" min="1" max="180" class="form-control" style="width:92px;text-align:right;padding:7px 9px;" value="${esc(state.settings.expiryWarnDays)}" onchange="updateSetting('expiryWarnDays', Math.max(1, parseInt(this.value)||30))">
-        </div>
-        <div class="btn-grid-2">
-          <button type="button" class="btn btn-outline" onclick="loadDemoData()">載入示範資料</button>
-          <button type="button" class="btn btn-danger" onclick="confirmClearAll()">清空全部資料</button>
-        </div>
-      </div>
     `;
     el.innerHTML = html;
   }
@@ -2537,6 +2765,194 @@
     state.settings[key] = val;
     saveState();
     showToast('設定已更新');
+  };
+
+  /* Settings & Salon Management Modal */
+  window.openSettingsModal = function() {
+    const salonCounts = {};
+    for (const p of state.plans) {
+      if (p.salonId) salonCounts[p.salonId] = (salonCounts[p.salonId] || 0) + 1;
+    }
+
+    const salonsHtml = state.salons.length === 0
+      ? `<div style="font-size:13px;color:var(--text-light);padding:8px 0;">尚無已建立的美容院（新增方案時會自動建立）</div>`
+      : state.salons.map(s => {
+          const cnt = salonCounts[s.id] || 0;
+          return `
+            <div class="salon-manage-row">
+              <div style="min-width:0;flex:1;">
+                <div class="setting-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s.name)}</div>
+                <div class="setting-desc">${cnt} 個方案</div>
+              </div>
+              <div class="salon-manage-actions">
+                <button type="button" class="btn btn-sm btn-outline" data-action="rename-salon" data-id="${esc(s.id)}">更名</button>
+                ${state.salons.length > 1 ? `<button type="button" class="btn btn-sm btn-soft" data-action="merge-salon" data-id="${esc(s.id)}">合併</button>` : ''}
+                <button type="button" class="btn btn-sm btn-danger" data-action="delete-salon" data-id="${esc(s.id)}">刪除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    const html = `
+      <div class="section-title" style="margin-bottom:8px;">一般設定</div>
+      <div style="margin-bottom:14px;">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">預設貨幣</div>
+            <div class="setting-desc">各幣別獨立統計，不作匯率換算</div>
+          </div>
+          <select class="inline-select" onchange="updateSetting('displayCurrency', this.value)">
+            <option value="MOP" ${state.settings.displayCurrency === 'MOP' ? 'selected' : ''}>MOP 澳門幣</option>
+            <option value="HKD" ${state.settings.displayCurrency === 'HKD' ? 'selected' : ''}>HKD 港幣</option>
+            <option value="CNY" ${state.settings.displayCurrency === 'CNY' ? 'selected' : ''}>CNY 人民幣</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">到期提醒天數</div>
+            <div class="setting-desc">距離到期日前幾日開始提醒</div>
+          </div>
+          <input type="number" min="1" max="180" class="form-control" style="width:92px;text-align:right;padding:7px 9px;" value="${esc(state.settings.expiryWarnDays)}" onchange="updateSetting('expiryWarnDays', Math.max(1, Math.min(180, parseInt(this.value, 10) || 30)))">
+        </div>
+      </div>
+
+      <div class="divider"></div>
+      <div class="section-title" style="margin-bottom:6px;">美容院管理（${state.salons.length}）</div>
+      <div style="margin-bottom:14px;">${salonsHtml}</div>
+
+      <div class="divider"></div>
+      <div class="section-title" style="margin-bottom:8px;">資料與備份</div>
+      <div class="btn-grid-2" style="margin-top:0;margin-bottom:9px;">
+        <button type="button" class="btn btn-soft" onclick="exportBackup()">匯出／分享備份</button>
+        <button type="button" class="btn btn-outline" onclick="triggerImport()">匯入 JSON 備份</button>
+      </div>
+      <div class="btn-grid-2" style="margin-top:0;">
+        <button type="button" class="btn btn-outline" onclick="loadDemoData()">載入示範資料</button>
+        <button type="button" class="btn btn-danger" onclick="confirmClearAll()">清空本機資料</button>
+      </div>
+    `;
+    openModal('系統設定與店家管理', html);
+  };
+
+  function updateSalonFiltersAfterRemoval(oldId, newId = 'all') {
+    if (filters.sessionSalon === oldId) filters.sessionSalon = newId;
+    if (filters.vipSalon === oldId) filters.vipSalon = newId;
+    if (filters.trialSalon === oldId) filters.trialSalon = newId;
+  }
+
+  window.openRenameSalonModal = function(salonId) {
+    const s = state.salons.find(x => x.id === salonId);
+    if (!s) return;
+    const html = `
+      <form onsubmit="submitRenameSalon(event, '${esc(s.id)}')">
+        <div class="form-group">
+          <label class="form-label">新的美容院名稱 *</label>
+          <input type="text" class="form-control" name="newName" required maxlength="120" value="${esc(s.name)}" autofocus>
+          <div class="hint-text">若輸入已存在的店家名稱，系統會詢問是否合併兩間店家。</div>
+        </div>
+        <div class="btn-grid-2" style="margin-top:0;">
+          <button type="button" class="btn btn-outline" onclick="openSettingsModal()">返回設定</button>
+          <button type="submit" class="btn btn-primary">儲存名稱</button>
+        </div>
+      </form>
+    `;
+    openModal('更名美容院', html);
+  };
+
+  window.submitRenameSalon = async function(e, salonId) {
+    e.preventDefault();
+    const s = state.salons.find(x => x.id === salonId);
+    if (!s) return;
+    const newName = cleanStr(new FormData(e.target).get('newName'), 120);
+    if (!newName) return;
+    if (newName === s.name) {
+      openSettingsModal();
+      return;
+    }
+    const dup = state.salons.find(x => x.id !== salonId && x.name.toLowerCase() === newName.toLowerCase());
+    if (dup) {
+      const ok = await showConfirm({
+        title: '合併重複店家',
+        message: `「${dup.name}」已存在。要將「${s.name}」底下的所有方案合併至「${dup.name}」並移除重複項目嗎？`,
+        confirmText: '確認合併'
+      });
+      if (!ok) return;
+      for (const p of state.plans) {
+        if (p.salonId === salonId) p.salonId = dup.id;
+      }
+      state.salons = state.salons.filter(x => x.id !== salonId);
+      updateSalonFiltersAfterRemoval(salonId, dup.id);
+      saveState();
+      showToast(`已合併至「${dup.name}」`);
+      openSettingsModal();
+      return;
+    }
+    s.name = newName;
+    saveState();
+    showToast('已更新美容院名稱');
+    openSettingsModal();
+  };
+
+  window.openMergeSalonModal = function(fromId) {
+    const from = state.salons.find(x => x.id === fromId);
+    const targets = state.salons.filter(x => x.id !== fromId);
+    if (!from || targets.length === 0) return;
+    const html = `
+      <form onsubmit="submitMergeSalon(event, '${esc(from.id)}')">
+        <div class="calc-preview"><span>欲合併店家</span><strong>${esc(from.name)}</strong></div>
+        <div class="form-group">
+          <label class="form-label">合併到目標店家 *</label>
+          <select class="form-control" name="targetId" required>
+            ${targets.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}
+          </select>
+          <div class="hint-text">「${esc(from.name)}」的所有方案將轉移至目標店家，並移除原項目。</div>
+        </div>
+        <div class="btn-grid-2" style="margin-top:0;">
+          <button type="button" class="btn btn-outline" onclick="openSettingsModal()">返回設定</button>
+          <button type="submit" class="btn btn-primary">確認合併</button>
+        </div>
+      </form>
+    `;
+    openModal('合併美容院', html);
+  };
+
+  window.submitMergeSalon = async function(e, fromId) {
+    e.preventDefault();
+    const targetId = new FormData(e.target).get('targetId');
+    const from = state.salons.find(x => x.id === fromId);
+    const target = state.salons.find(x => x.id === targetId);
+    if (!from || !target || fromId === targetId) return;
+    for (const p of state.plans) {
+      if (p.salonId === fromId) p.salonId = targetId;
+    }
+    state.salons = state.salons.filter(x => x.id !== fromId);
+    updateSalonFiltersAfterRemoval(fromId, targetId);
+    saveState();
+    showToast(`已將「${from.name}」合併至「${target.name}」`);
+    openSettingsModal();
+  };
+
+  window.deleteSalon = async function(salonId) {
+    const s = state.salons.find(x => x.id === salonId);
+    if (!s) return;
+    const affected = state.plans.filter(p => p.salonId === salonId).length;
+    const ok = await showConfirm({
+      title: '刪除美容院',
+      message: affected > 0
+        ? `「${s.name}」目前關聯了 ${affected} 個方案。刪除後這些方案將變為「未分類店家」（建議改用「合併」功能）。確定仍要刪除？`
+        : `確定刪除「${s.name}」？`,
+      confirmText: '刪除',
+      danger: true
+    });
+    if (!ok) return;
+    for (const p of state.plans) {
+      if (p.salonId === salonId) p.salonId = '';
+    }
+    state.salons = state.salons.filter(x => x.id !== salonId);
+    updateSalonFiltersAfterRemoval(salonId, 'all');
+    saveState();
+    showToast(`已刪除「${s.name}」`);
+    openSettingsModal();
   };
 
   /* Modal Helpers */
@@ -2853,7 +3269,7 @@
     }
   };
 
-  window.submitPlanForm = function(e, existingId) {
+  window.submitPlanForm = async function(e, existingId) {
     e.preventDefault();
     const f = new FormData(e.target);
     const mode = f.get('mode');
@@ -2896,9 +3312,12 @@
 
       if (oldPlan && (tradeInQty > 0 || tradeInAmt > 0)) {
         if (oldPlan.currency !== data.currency) {
-          if (!confirm(`舊方案幣別為 ${oldPlan.currency}，新方案幣別為 ${data.currency}。確定要以 ${fmtMoney(tradeInAmt, data.currency)} 折抵嗎？`)) {
-            return;
-          }
+          const ok = await showConfirm({
+            title: '跨幣別折抵確認',
+            message: `舊方案幣別為 ${oldPlan.currency}，新方案幣別為 ${data.currency}。確定要以 ${fmtMoney(tradeInAmt, data.currency)} 折抵嗎？`,
+            confirmText: '確定折抵'
+          });
+          if (!ok) return;
         }
         data.tradeInAmount = tradeInAmt;
         data.tradeInFromPlanId = oldPlan.id;
@@ -3354,42 +3773,73 @@
     else openTopupModal(tx.planId, tx.id);
   };
 
-  window.deleteTx = function(txId) {
+  function cloneDataSnapshot() {
+    return {
+      salons: JSON.parse(JSON.stringify(state.salons)),
+      plans: JSON.parse(JSON.stringify(state.plans)),
+      transactions: JSON.parse(JSON.stringify(state.transactions))
+    };
+  }
+
+  function restoreDataSnapshot(snap) {
+    if (!snap) return;
+    state.salons = snap.salons;
+    state.plans = snap.plans;
+    state.transactions = snap.transactions;
+    saveState();
+    showToast('已復原刪除');
+  }
+
+  window.deleteTx = async function(txId) {
     const tx = state.transactions.find(t => t.id === txId);
     if (!tx) return;
+    let targetPlan = null;
     if (tx.type === 'trade_out') {
-      const targetPlan = tx.targetPlanId ? state.plans.find(p => p.id === tx.targetPlanId) : null;
+      targetPlan = tx.targetPlanId ? state.plans.find(p => p.id === tx.targetPlanId) : null;
       const msg = targetPlan
         ? `此為舊方案折抵轉出紀錄。刪除後將回補舊方案餘額／次數，並同步清除新方案「${targetPlan.name}」的折抵金額。確定刪除？`
         : '此為舊方案折抵轉出紀錄。刪除後將回補舊方案餘額／次數，確定刪除？';
-      if (!confirm(msg)) return;
-      if (targetPlan) {
-        targetPlan.tradeInAmount = 0;
-        delete targetPlan.tradeInFromPlanId;
-        delete targetPlan.tradeInFromPlanName;
-      }
+      const ok = await showConfirm({ title: '刪除折抵紀錄', message: msg, confirmText: '確認刪除', danger: true });
+      if (!ok) return;
     } else {
-      if (!confirm('確定刪除此筆紀錄？刪除後會自動回補對應次數或餘額。')) return;
+      const ok = await showConfirm({
+        title: '刪除紀錄',
+        message: '確定刪除此筆紀錄？刪除後會自動回補對應次數或餘額。',
+        confirmText: '確認刪除',
+        danger: true
+      });
+      if (!ok) return;
+    }
+    const snap = cloneDataSnapshot();
+    if (targetPlan) {
+      targetPlan.tradeInAmount = 0;
+      delete targetPlan.tradeInFromPlanId;
+      delete targetPlan.tradeInFromPlanName;
     }
     state.transactions = state.transactions.filter(t => t.id !== txId);
     saveState();
-    showToast('已刪除並回補數額');
     if (document.getElementById('modalBackdrop').classList.contains('open')) closeModal();
+    showToast('已刪除並回補數額', { actionLabel: '復原', onAction: () => restoreDataSnapshot(snap), duration: 5000 });
   };
 
-  window.deletePlan = function(planId) {
+  window.deletePlan = async function(planId) {
     const p = state.plans.find(x => x.id === planId);
     if (!p) return;
     const linkedTradeOut = state.transactions.filter(t => t.type === 'trade_out' && t.targetPlanId === planId);
     const msg = linkedTradeOut.length > 0
       ? `確定刪除「${p.name}」及其相關紀錄？此方案包含舊方案折抵，刪除後將一併移除舊方案的折抵轉出紀錄並回補其餘額／次數。`
-      : `確定刪除「${p.name}」以及其所有相關紀錄？此操作無法復原。`;
-    if (!confirm(msg)) return;
+      : `確定刪除「${p.name}」以及其所有相關紀錄？`;
+    const ok = await showConfirm({ title: '刪除方案', message: msg, confirmText: '確認刪除', danger: true });
+    if (!ok) return;
+    const snap = cloneDataSnapshot();
     state.plans = state.plans.filter(x => x.id !== planId);
     state.transactions = state.transactions.filter(t => t.planId !== planId && !(t.type === 'trade_out' && t.targetPlanId === planId));
     closeModal();
     saveState();
-    showToast(linkedTradeOut.length > 0 ? '已刪除 Plan 並回補舊方案折抵' : '已刪除 Plan');
+    showToast(
+      linkedTradeOut.length > 0 ? '已刪除 Plan 並回補舊方案折抵' : '已刪除 Plan',
+      { actionLabel: '復原', onAction: () => restoreDataSnapshot(snap), duration: 5000 }
+    );
   };
 
   /* 6. Cloud Sync Modal (Google Sign-In + Firebase Firestore v10.14.1) */
@@ -3615,7 +4065,13 @@
       syncStatus = 'local';
 
       const hasLocalData = state.plans.length > 0 || state.transactions.length > 0;
-      if (hasLocalData && confirm('已登出 Google 帳號。是否同時清除此裝置上的本機資料？（共用裝置建議清除以保護隱私）')) {
+      if (hasLocalData && await showConfirm({
+        title: '清除本機資料？',
+        message: '已登出 Google 帳號。是否同時清除此裝置上的本機資料？（共用裝置建議清除以保護隱私）',
+        confirmText: '清除本機',
+        cancelText: '保留本機',
+        danger: true
+      })) {
         state = { ...defaultState(), settings: { ...state.settings } };
         cloud.lastUid = '';
         cloud.lastSyncedAt = '';
@@ -3680,7 +4136,12 @@
               showToast('雲端有其他裝置的較新更新，已暫停自動覆蓋，請點右上角處理');
               return;
             }
-            const ok = confirm(`雲端資料較目前裝置更新（雲端更新於 ${formatTime(remote.updatedAt) || '較近期'}，共 ${remote.plans.length} 個 Plan）。確定仍要以本機資料覆蓋雲端？`);
+            const ok = await showConfirm({
+              title: '雲端版本較新',
+              message: `雲端資料較目前裝置更新（雲端更新於 ${formatTime(remote.updatedAt) || '較近期'}，共 ${remote.plans.length} 個 Plan）。確定仍要以本機資料覆蓋雲端？`,
+              confirmText: '覆蓋雲端',
+              danger: true
+            });
             if (!ok) {
               syncStatus = 'conflict';
               updateCloudPill();
@@ -3753,7 +4214,11 @@
         return;
       }
       const cleanRemote = sanitizeState(rawData);
-      if (!skipConfirm && !confirm(`確定由雲端下載並覆蓋目前裝置資料？（雲端共有 ${cleanRemote.plans.length} 個 Plan，${cleanRemote.transactions.length} 筆紀錄）`)) {
+      if (!skipConfirm && !(await showConfirm({
+        title: '從雲端下載覆蓋',
+        message: `確定由雲端下載並覆蓋目前裝置資料？（雲端共有 ${cleanRemote.plans.length} 個 Plan，${cleanRemote.transactions.length} 筆紀錄）`,
+        confirmText: '下載覆蓋'
+      }))) {
         syncStatus = cloudConflictData ? 'conflict' : 'idle';
         updateCloudPill();
         return;
@@ -3876,7 +4341,7 @@
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const data = JSON.parse(String(reader.result));
         if (!data || typeof data !== 'object' || !Array.isArray(data.plans)) {
@@ -3884,7 +4349,12 @@
           return;
         }
         const cleaned = sanitizeState(data);
-        if (!confirm(`確定匯入並覆蓋現有資料？（有效資料共 ${cleaned.plans.length} 個 Plan，${cleaned.transactions.length} 筆紀錄）`)) return;
+        const ok = await showConfirm({
+          title: '匯入備份資料',
+          message: `確定匯入並覆蓋現有資料？（有效資料共 ${cleaned.plans.length} 個 Plan，${cleaned.transactions.length} 筆紀錄）`,
+          confirmText: '確認匯入'
+        });
+        if (!ok) return;
         state = cleaned;
         saveState();
         closeModal();
@@ -3898,10 +4368,19 @@
   };
 
   /* Demo Data & Clear (never auto-overwrite cloud backup) */
-  window.loadDemoData = function() {
-    if (state.plans.length > 0 && !confirm('載入示範資料會覆蓋本機現有資料，確定繼續？')) return;
+  window.loadDemoData = async function() {
+    if (state.plans.length > 0) {
+      const ok = await showConfirm({
+        title: '載入示範資料',
+        message: '載入示範資料會覆蓋本機現有資料（不會影響雲端備份），確定繼續？',
+        confirmText: '載入示範',
+        danger: true
+      });
+      if (!ok) return;
+    }
     const s1 = 'sal_demo_1', s2 = 'sal_demo_2';
     const dToday = todayStr();
+    const dNextAppt = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
     const dSoon = new Date(Date.now() + 18 * 86400000).toISOString().slice(0, 10);
     const dNextYear = new Date(Date.now() + 300 * 86400000).toISOString().slice(0, 10);
     state = {
@@ -3918,31 +4397,119 @@
         { id: 'plan_d3', mode: 'vip', salonId: s1, name: 'VIP 金卡儲值', currency: 'MOP', purchaseDate: '2026-10-01', expiryDate: dNextYear, initialPaid: 10000, initialBonus: 2000, defaultDiscount: 8, note: '正價療程 8 折，節日贈送 2000' }
       ],
       transactions: [
-        { id: 'tx_d1', planId: 'plan_d1', type: 'session_use', date: dToday, sessions: 1, extraCost: 280, beautician: 'Amy', note: '加購修復面膜', createdAt: new Date().toISOString() },
+        { id: 'tx_d1', planId: 'plan_d1', type: 'session_use', date: dToday, sessions: 1, extraCost: 280, beautician: 'Amy', nextDate: dNextAppt, note: '加購修復面膜', createdAt: new Date().toISOString() },
         { id: 'tx_d2', planId: 'plan_d1', type: 'session_use', date: '2026-11-12', sessions: 2, extraCost: 0, beautician: 'Amy', note: '面部連頸部', createdAt: new Date().toISOString() },
         { id: 'tx_d3', planId: 'plan_d2', type: 'session_use', date: '2026-11-28', sessions: 5, extraCost: 0, beautician: 'Kiki', note: '前五次合計', createdAt: new Date().toISOString() },
         { id: 'tx_d4', planId: 'plan_d3', type: 'vip_spend', date: dToday, itemName: '緊緻射頻護理', amount: 1440, extraCost: 0, beautician: 'Amy', note: '原價 1800 × 8折', createdAt: new Date().toISOString() },
         { id: 'tx_d5', planId: 'plan_d3', type: 'vip_spend', date: '2026-10-20', itemName: '舒緩補水精華導入', amount: 960, extraCost: 0, beautician: 'Suki', note: '效果不錯', createdAt: new Date().toISOString() }
       ]
     };
+    closeModal();
     saveState(true);
     showToast(currentUser ? '已載入示範資料（未覆蓋雲端備份）' : '已載入示範資料');
   };
 
-  window.confirmClearAll = function() {
-    if (!confirm('確定清空本機所有 Plan 與紀錄？建議先匯出備份。')) return;
+  window.confirmClearAll = async function() {
+    const ok = await showConfirm({
+      title: '清空本機資料',
+      message: '確定清空本機所有 Plan 與紀錄？建議先匯出備份。（不會自動刪除雲端備份）',
+      confirmText: '確認清空',
+      danger: true
+    });
+    if (!ok) return;
     state = { ...defaultState(), settings: { ...state.settings } };
+    closeModal();
     saveState(true);
     showToast(currentUser ? '已清空本機資料（雲端備份仍保留）' : '已清空全部資料');
   };
 
+  /* Custom Confirm Dialog */
+  let confirmResolver = null;
+  function closeConfirm(result) {
+    const backdrop = document.getElementById('confirmBackdrop');
+    if (backdrop) backdrop.classList.remove('open');
+    if (confirmResolver) {
+      const fn = confirmResolver;
+      confirmResolver = null;
+      fn(result);
+    }
+  }
+
+  function showConfirm({ title = '確認操作', message = '', confirmText = '確定', cancelText = '取消', danger = false } = {}) {
+    if (confirmResolver) closeConfirm(false);
+    const backdrop = document.getElementById('confirmBackdrop');
+    const titleEl = document.getElementById('confirmTitle');
+    const msgEl = document.getElementById('confirmMsg');
+    const okBtn = document.getElementById('confirmOkBtn');
+    const cancelBtn = document.getElementById('confirmCancelBtn');
+    if (!backdrop || !okBtn || !cancelBtn) return Promise.resolve(false);
+
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+    okBtn.textContent = confirmText;
+    cancelBtn.textContent = cancelText;
+    okBtn.className = `btn ${danger ? 'btn-danger-solid' : 'btn-primary'}`;
+    backdrop.classList.add('open');
+
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+    });
+  }
+
+  document.getElementById('confirmOkBtn')?.addEventListener('click', () => closeConfirm(true));
+  document.getElementById('confirmCancelBtn')?.addEventListener('click', () => closeConfirm(false));
+  document.getElementById('confirmBackdrop')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeConfirm(false);
+  });
+
+  /* Modal Backdrop Click & ESC Key Dismissal */
+  document.getElementById('modalBackdrop')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const confirmOpen = document.getElementById('confirmBackdrop')?.classList.contains('open');
+    if (confirmOpen) {
+      closeConfirm(false);
+      return;
+    }
+    const modalOpen = document.getElementById('modalBackdrop')?.classList.contains('open');
+    if (modalOpen) closeModal();
+  });
+
+  /* Toast with Optional Undo Action */
   let toastTimer = null;
-  function showToast(msg) {
+  let toastActionCb = null;
+  function showToast(msg, opts = {}) {
     const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.add('show');
+    if (!t) return;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    toastActionCb = typeof opts.onAction === 'function' ? opts.onAction : null;
+    t.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    t.appendChild(span);
+    if (opts.actionLabel && toastActionCb) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-action';
+      btn.textContent = opts.actionLabel;
+      btn.addEventListener('click', () => {
+        const cb = toastActionCb;
+        toastActionCb = null;
+        clearTimeout(toastTimer);
+        t.classList.remove('show');
+        if (cb) cb();
+      });
+      t.appendChild(btn);
+    }
+    t.classList.add('show');
+    const duration = opts.duration || (toastActionCb ? 5000 : 2600);
+    toastTimer = setTimeout(() => {
+      toastActionCb = null;
+      t.classList.remove('show');
+    }, duration);
   }
 
   /* Delegated Action Handler (prevents inline onclick ID interpolation XSS) */
@@ -3965,6 +4532,10 @@
       case 'trade-out': openPlanModal(null, mode || 'session', id); break;
       case 'edit-tx': editTx(id); break;
       case 'delete-tx': deleteTx(id); break;
+      case 'export-ics': exportAppointmentIcs(id); break;
+      case 'rename-salon': openRenameSalonModal(id); break;
+      case 'merge-salon': openMergeSalonModal(id); break;
+      case 'delete-salon': deleteSalon(id); break;
       default: break;
     }
   });
