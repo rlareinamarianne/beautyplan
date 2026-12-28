@@ -1561,6 +1561,123 @@
     color: var(--text);
     font-weight: 700;
   }
+
+  /* UX Polish: Quick chips, Experience tags, Pin star, Clickable alerts, Demo banner */
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .chip-btn {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--surface-soft);
+    color: var(--primary-dark);
+    border: 1px solid transparent;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .chip-btn:active { transform: scale(0.95); }
+  .chip-btn.selected {
+    background: var(--primary);
+    color: #fff;
+  }
+  .chip-btn.vip.selected {
+    background: var(--accent);
+    color: #fff;
+  }
+  .chip-btn.trial.selected {
+    background: var(--trial);
+    color: #fff;
+  }
+
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .tag-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    background: var(--surface-soft);
+    color: var(--primary-dark);
+  }
+
+  .pin-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--text-light);
+    background: transparent;
+    transition: transform 0.12s ease, color 0.15s ease, background 0.15s ease;
+  }
+  .pin-btn:hover { background: var(--surface-soft); }
+  .pin-btn.pinned { color: var(--warning); }
+  .pin-btn:active { transform: scale(0.9); }
+
+  .alert-link {
+    background: none;
+    border: none;
+    padding: 2px 0;
+    text-align: left;
+    color: inherit;
+    font-size: 12.5px;
+    line-height: 1.45;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 2px;
+  }
+
+  .demo-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px dashed var(--primary);
+    border-radius: var(--radius-sm);
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+  .demo-banner strong { color: var(--primary-dark); }
+
+  .fx-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .fx-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .fx-field input {
+    width: 74px;
+    padding: 5px 7px;
+    text-align: right;
+  }
+
+  .plan-actions.actions-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
 </style>
 </head>
 <body>
@@ -1638,7 +1755,7 @@
   <div class="modal-sheet" role="dialog" aria-modal="true">
     <div class="modal-header">
       <h2 id="modalTitle">標題</h2>
-      <button type="button" class="close-btn" onclick="closeModal()" aria-label="關閉">×</button>
+      <button type="button" class="close-btn" onclick="requestCloseModal()" aria-label="關閉">×</button>
     </div>
     <div class="modal-body" id="modalBody"></div>
   </div>
@@ -1673,6 +1790,8 @@
   const VALID_THEMES = ['auto', 'light', 'dark'];
   const VALID_MODES = ['session', 'vip', 'trial'];
   const VALID_TX_TYPES = ['session_use', 'session_topup', 'vip_spend', 'vip_topup', 'trade_out'];
+  const EXP_TAGS = ['效果好', '溫和舒適', '不推銷', '偏痛', '微泛紅', '會回購'];
+  const DEFAULT_RATES = { MOP: 1, HKD: 1.03, CNY: 1.12 };
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
 
@@ -1682,7 +1801,9 @@
     settings: {
       displayCurrency: 'MOP',
       expiryWarnDays: 30,
-      theme: 'auto'
+      theme: 'auto',
+      showConvertedTotal: false,
+      rates: { ...DEFAULT_RATES }
     },
     salons: [],
     plans: [],
@@ -1721,6 +1842,20 @@
     return Number.isFinite(n) && n >= 0 ? n : fallback;
   }
 
+  function cleanTags(arr) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of arr) {
+      const s = cleanStr(item, 24);
+      if (s && !seen.has(s) && out.length < 6) {
+        seen.add(s);
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
   function sanitizeState(raw) {
     const base = defaultState();
     if (!raw || typeof raw !== 'object') return base;
@@ -1736,6 +1871,13 @@
     const theme = VALID_THEMES.includes(rawSettings.theme)
       ? rawSettings.theme
       : base.settings.theme;
+    const showConvertedTotal = Boolean(rawSettings.showConvertedTotal);
+    const rawRates = rawSettings.rates && typeof rawSettings.rates === 'object' ? rawSettings.rates : {};
+    const rates = {
+      MOP: 1,
+      HKD: cleanNonNeg(rawRates.HKD, DEFAULT_RATES.HKD) || DEFAULT_RATES.HKD,
+      CNY: cleanNonNeg(rawRates.CNY, DEFAULT_RATES.CNY) || DEFAULT_RATES.CNY
+    };
 
     const salonIdMap = new Map();
     const usedSalonIds = new Set();
@@ -1779,7 +1921,8 @@
         currency,
         purchaseDate: cleanDateStr(p.purchaseDate),
         expiryDate: mode === 'trial' ? '' : cleanDateStr(p.expiryDate),
-        note: cleanStr(p.note, 1000)
+        note: cleanStr(p.note, 1000),
+        pinned: Boolean(p.pinned)
       };
 
       if (mode === 'session') {
@@ -1794,6 +1937,8 @@
         cleanPlan.initialPaid = cleanNonNeg(p.initialPaid, 0);
         cleanPlan.trialDone = p.trialDone !== false;
         cleanPlan.beautician = cleanStr(p.beautician, 80);
+        const tags = cleanTags(p.tags);
+        if (tags.length > 0) cleanPlan.tags = tags;
       }
 
       const tradeInAmount = cleanNonNeg(p.tradeInAmount, 0);
@@ -1846,6 +1991,8 @@
           cleanTx.extraCost = cleanNonNeg(t.extraCost, 0);
           cleanTx.beautician = cleanStr(t.beautician, 80);
           cleanTx.nextDate = cleanDateStr(t.nextDate);
+          const tags = cleanTags(t.tags);
+          if (tags.length > 0) cleanTx.tags = tags;
         } else if (t.type === 'session_topup') {
           cleanTx.sessions = Math.max(0.5, cleanNonNeg(t.sessions, 1));
           cleanTx.amount = cleanNonNeg(t.amount, 0);
@@ -1855,6 +2002,8 @@
           cleanTx.extraCost = cleanNonNeg(t.extraCost, 0);
           cleanTx.beautician = cleanStr(t.beautician, 80);
           cleanTx.nextDate = cleanDateStr(t.nextDate);
+          const tags = cleanTags(t.tags);
+          if (tags.length > 0) cleanTx.tags = tags;
         } else if (t.type === 'vip_topup') {
           cleanTx.paidAmount = cleanNonNeg(t.paidAmount, 0);
           cleanTx.bonusAmount = cleanNonNeg(t.bonusAmount, 0);
@@ -1874,7 +2023,7 @@
     return {
       version: 1,
       updatedAt: cleanIsoStr(raw.updatedAt, base.updatedAt),
-      settings: { displayCurrency, expiryWarnDays, theme },
+      settings: { displayCurrency, expiryWarnDays, theme, showConvertedTotal, rates },
       salons,
       plans,
       transactions
@@ -1888,12 +2037,15 @@
     sessionStatus: 'active',
     sessionSalon: 'all',
     sessionSort: 'purchase_desc',
+    sessionSearch: '',
     vipStatus: 'active',
     vipSalon: 'all',
     vipSort: 'purchase_desc',
+    vipSearch: '',
     trialStatus: 'all',
     trialSalon: 'all',
     trialSort: 'purchase_desc',
+    trialSearch: '',
     txSearch: '',
     txType: 'all',
     txMonth: 'all'
@@ -1904,6 +2056,7 @@
   let cloudCheckedForUid = '';
   let cloudConflictData = null;
   let isComposingSearch = false;
+  let modalFormDirty = false;
 
   function loadState() {
     try {
@@ -2154,11 +2307,11 @@
 
       if (p.mode !== 'trial' && !m.isDone) {
         if (m.isExpired) {
-          alerts.push({ level: 'danger', text: `「${p.name}」已過期（剩 ${p.mode === 'session' ? `${fmtNum(m.remainingSessions)} 次` : fmtMoney(m.remainingBalance, p.currency)}）` });
+          alerts.push({ level: 'danger', planId: p.id, text: `「${p.name}」已過期（剩 ${p.mode === 'session' ? `${fmtNum(m.remainingSessions)} 次` : fmtMoney(m.remainingBalance, p.currency)}）` });
         } else if (m.isExpiringSoon) {
-          alerts.push({ level: 'warn', text: `「${p.name}」尚餘 ${m.dLeft} 日到期（${p.mode === 'session' ? `剩 ${fmtNum(m.remainingSessions)} 次` : `剩 ${fmtMoney(m.remainingBalance, p.currency)}`}）` });
+          alerts.push({ level: 'warn', planId: p.id, text: `「${p.name}」尚餘 ${m.dLeft} 日到期（${p.mode === 'session' ? `剩 ${fmtNum(m.remainingSessions)} 次` : `剩 ${fmtMoney(m.remainingBalance, p.currency)}`}）` });
         } else if (m.isLow) {
-          alerts.push({ level: 'warn', text: `「${p.name}」餘額／次數偏低（${p.mode === 'session' ? `剩 ${fmtNum(m.remainingSessions)} 次` : `剩 ${fmtMoney(m.remainingBalance, p.currency)}`}）` });
+          alerts.push({ level: 'warn', planId: p.id, text: `「${p.name}」餘額／次數偏低（${p.mode === 'session' ? `剩 ${fmtNum(m.remainingSessions)} 次` : `剩 ${fmtMoney(m.remainingBalance, p.currency)}`}）` });
         }
       }
     }
@@ -2197,8 +2350,14 @@
       .filter(c => c !== dc)
       .map(c => fmtMoney(byCurrency[c].totalSpent, c));
 
+    const rates = { ...DEFAULT_RATES, ...(state.settings.rates || {}) };
+    const dcRate = rates[dc] || 1;
+    const convertedTotal = availableCurrencies.reduce((sum, c) => {
+      return sum + (byCurrency[c].totalSpent * (rates[c] || 1)) / dcRate;
+    }, 0);
+
     return {
-      dc, availableCurrencies, byCurrency, otherSummaries, alerts,
+      dc, availableCurrencies, byCurrency, otherSummaries, convertedTotal, alerts,
       ...current
     };
   }
@@ -2332,20 +2491,38 @@
     <div class="donut-center"><span>共 ${planCount} 項</span><strong>${fmtShortNum(total)}</strong></div>`;
   }
 
+  function isDemoDataActive() {
+    return state.plans.length > 0 && state.plans.every(p => p.id.startsWith('plan_d'));
+  }
+
   function renderDashboard() {
     const t = computeTotals();
     const el = document.getElementById('tab-dashboard');
     const dc = t.dc;
 
-    const mixedNote = t.otherSummaries.length > 0
+    let mixedNote = t.otherSummaries.length > 0
       ? `其他幣別（獨立計算）：${t.otherSummaries.join(' · ')}`
       : `已包含所有療程購買、VIP 實付及額外加購金額`;
+    if (state.settings.showConvertedTotal && t.availableCurrencies.length > 1) {
+      mixedNote += ` ｜ 跨幣別參考折合約 ${fmtMoney(t.convertedTotal, dc)}`;
+    }
 
     const curControls = t.availableCurrencies.length > 1
       ? `<div style="display:flex;gap:5px;">${t.availableCurrencies.map(c => `<button type="button" class="currency-toggle" style="${c === dc ? 'background:rgba(255,255,255,0.32);border-color:rgba(255,255,255,0.6);' : 'opacity:0.75;'}" data-action="set-currency" data-value="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
       : `<button type="button" class="currency-toggle" onclick="toggleDisplayCurrency()">${esc(dc)}</button>`;
 
-    let html = `
+    let html = '';
+
+    if (isDemoDataActive()) {
+      html += `
+        <div class="demo-banner">
+          <span><strong>示範資料預覽中</strong> · 熟悉介面後可一鍵清空開始記錄</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="confirmClearAll()">清空示範</button>
+        </div>
+      `;
+    }
+
+    html += `
       <div class="hero-card">
         <div class="hero-label-row">
           <span class="hero-label">累計總花費（實付總額）</span>
@@ -2376,9 +2553,9 @@
         <div class="alert-box ${hasDanger ? 'danger' : ''}">
           <div class="alert-icon">${hasDanger ? '⚠️' : '🔔'}</div>
           <div class="alert-content">
-            <div class="alert-title">需要留意（${t.alerts.length} 項）</div>
+            <div class="alert-title">需要留意（${t.alerts.length} 項，點擊可查看詳情）</div>
             <ul class="alert-list">
-              ${t.alerts.slice(0, 4).map(a => `<li>${esc(a.text)}</li>`).join('')}
+              ${t.alerts.slice(0, 4).map(a => `<li><button type="button" class="alert-link" data-action="plan-detail" data-id="${esc(a.planId)}">${esc(a.text)}</button></li>`).join('')}
               ${t.alerts.length > 4 ? `<li>尚有 ${t.alerts.length - 4} 項提醒...</li>` : ''}
             </ul>
           </div>
@@ -2394,6 +2571,7 @@
           <div class="empty-desc">新增第一個「療程模式」或「VIP 扣款」方案，立即開始追蹤每次消費與總花費。</div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary" onclick="openPlanModal()">＋ 新增第一個 Plan</button>
+            ${!currentUser ? `<button type="button" class="btn btn-soft" onclick="openCloudModal()">Google 登入還原</button>` : ''}
             <button type="button" class="btn btn-outline" onclick="loadDemoData()">載入示範資料</button>
           </div>
         </div>
@@ -2402,55 +2580,8 @@
       return;
     }
 
-    // Spending Breakdown Card
+    // Spending Breakdown + 6-Month Trend in responsive 2-col desktop grid
     const pctStr = (amt) => (t.totalSpent > 0 && amt > 0) ? `<span class="legend-pct">${Math.round((amt / t.totalSpent) * 100)}%</span>` : '';
-    html += `
-      <div class="card">
-        <div class="section-head" style="margin-top:0;margin-bottom:12px;">
-          <h2 class="section-title">花費結構分析</h2>
-          <span style="font-size:12px;color:var(--text-light);">${esc(dc)}</span>
-        </div>
-        <div class="breakdown-grid">
-          <div class="donut-wrap">
-            ${renderDonutSVG(t.sessionPlanPaid, t.vipPaid, t.trialPaid, t.totalExtra, t.planCount)}
-          </div>
-          <div class="legend-list">
-            <div class="legend-item">
-              <span class="legend-left"><span class="legend-swatch" style="background:var(--primary)"></span>療程購買金額</span>
-              <span class="legend-val">${fmtShortNum(t.sessionPlanPaid)}${pctStr(t.sessionPlanPaid)}</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-left"><span class="legend-swatch" style="background:var(--accent)"></span>VIP 實付儲值</span>
-              <span class="legend-val">${fmtShortNum(t.vipPaid)}${pctStr(t.vipPaid)}</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-left"><span class="legend-swatch" style="background:var(--trial)"></span>單次試做金額</span>
-              <span class="legend-val">${fmtShortNum(t.trialPaid)}${pctStr(t.trialPaid)}</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-left"><span class="legend-swatch" style="background:var(--extra)"></span>額外加購／差額</span>
-              <span class="legend-val">${fmtShortNum(t.totalExtra)}${pctStr(t.totalExtra)}</span>
-            </div>
-          </div>
-        </div>
-        ${t.salons.length > 0 ? `
-          <div class="salon-bars">
-            ${t.salons.map(s => {
-              const pct = t.totalSpent > 0 ? Math.max(3, (s.amount / t.totalSpent) * 100) : 0;
-              return `
-                <div class="salon-bar-row">
-                  <div class="salon-bar-top">
-                    <span class="salon-bar-name">${esc(s.name)}</span>
-                    <span class="salon-bar-amt">${fmtMoney(s.amount, dc)}（${Math.round(pct)}%）</span>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        ` : ''}
-      </div>
-    `;
 
     // Monthly & Annual Spending Trend (last 6 months + current year total)
     const now = new Date();
@@ -2497,24 +2628,72 @@
     };
 
     html += `
-      <div class="card">
-        <div class="section-head" style="margin-top:0;margin-bottom:6px;">
-          <h2 class="section-title">近 6 個月實付趨勢</h2>
-          <span style="font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums;">${curYearStr} 年度：<strong>${esc(fmtMoney(thisYearTotal, dc))}</strong></span>
-        </div>
-        <div class="trend-chart">
-          ${monthBuckets.map(b => {
-            const hPct = b.amount > 0 ? Math.max(8, Math.round((b.amount / maxMonthAmt) * 100)) : 0;
-            return `
-              <div class="trend-col ${b.isCurrent ? 'current' : ''}">
-                <div class="trend-val">${esc(fmtCompactTrend(b.amount))}</div>
-                <div class="trend-bar-wrap" title="${esc(b.key)}：${esc(fmtMoney(b.amount, dc))}">
-                  <div class="trend-bar ${b.amount > 0 ? 'has-val' : ''} ${b.isCurrent ? 'current' : ''}" style="height:${hPct}%"></div>
-                </div>
-                <div class="trend-label">${esc(b.label)}</div>
+      <div class="dash-grid">
+        <div class="card">
+          <div class="section-head" style="margin-top:0;margin-bottom:12px;">
+            <h2 class="section-title">花費結構分析</h2>
+            <span style="font-size:12px;color:var(--text-light);">${esc(dc)}</span>
+          </div>
+          <div class="breakdown-grid">
+            <div class="donut-wrap">
+              ${renderDonutSVG(t.sessionPlanPaid, t.vipPaid, t.trialPaid, t.totalExtra, t.planCount)}
+            </div>
+            <div class="legend-list">
+              <div class="legend-item">
+                <span class="legend-left"><span class="legend-swatch" style="background:var(--primary)"></span>療程購買金額</span>
+                <span class="legend-val">${fmtShortNum(t.sessionPlanPaid)}${pctStr(t.sessionPlanPaid)}</span>
               </div>
-            `;
-          }).join('')}
+              <div class="legend-item">
+                <span class="legend-left"><span class="legend-swatch" style="background:var(--accent)"></span>VIP 實付儲值</span>
+                <span class="legend-val">${fmtShortNum(t.vipPaid)}${pctStr(t.vipPaid)}</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-left"><span class="legend-swatch" style="background:var(--trial)"></span>單次試做金額</span>
+                <span class="legend-val">${fmtShortNum(t.trialPaid)}${pctStr(t.trialPaid)}</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-left"><span class="legend-swatch" style="background:var(--extra)"></span>額外加購／差額</span>
+                <span class="legend-val">${fmtShortNum(t.totalExtra)}${pctStr(t.totalExtra)}</span>
+              </div>
+            </div>
+          </div>
+          ${t.salons.length > 0 ? `
+            <div class="salon-bars">
+              ${t.salons.map(s => {
+                const pct = t.totalSpent > 0 ? Math.max(3, (s.amount / t.totalSpent) * 100) : 0;
+                return `
+                  <div class="salon-bar-row">
+                    <div class="salon-bar-top">
+                      <span class="salon-bar-name">${esc(s.name)}</span>
+                      <span class="salon-bar-amt">${fmtMoney(s.amount, dc)}（${Math.round(pct)}%）</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="card">
+          <div class="section-head" style="margin-top:0;margin-bottom:6px;">
+            <h2 class="section-title">近 6 個月實付趨勢</h2>
+            <span style="font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums;">${curYearStr} 年度：<strong>${esc(fmtMoney(thisYearTotal, dc))}</strong></span>
+          </div>
+          <div class="trend-chart">
+            ${monthBuckets.map(b => {
+              const hPct = b.amount > 0 ? Math.max(8, Math.round((b.amount / maxMonthAmt) * 100)) : 0;
+              return `
+                <div class="trend-col ${b.isCurrent ? 'current' : ''}">
+                  <div class="trend-val">${esc(fmtCompactTrend(b.amount))}</div>
+                  <div class="trend-bar-wrap" title="${esc(b.key)}：${esc(fmtMoney(b.amount, dc))}">
+                    <div class="trend-bar ${b.amount > 0 ? 'has-val' : ''} ${b.isCurrent ? 'current' : ''}" style="height:${hPct}%"></div>
+                  </div>
+                  <div class="trend-label">${esc(b.label)}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       </div>
     `;
@@ -2569,12 +2748,23 @@
       `;
     }
 
-    // Quick Action Plans (exclude trial plans)
+    // Quick Action Plans (pinned first, then recently used, then soonest expiry)
+    const lastUsedMap = {};
+    for (const tx of state.transactions) {
+      const k = tx.date || tx.createdAt || '';
+      if (!lastUsedMap[tx.planId] || k > lastUsedMap[tx.planId]) {
+        lastUsedMap[tx.planId] = k;
+      }
+    }
     const activePlans = state.plans
       .filter(p => p.mode !== 'trial')
-      .map(p => ({ p, m: computePlanMetrics(p) }))
+      .map(p => ({ p, m: computePlanMetrics(p), lastUsed: lastUsedMap[p.id] || '' }))
       .filter(({ m }) => !m.isDone)
-      .sort((a, b) => (a.m.dLeft ?? 9999) - (b.m.dLeft ?? 9999))
+      .sort((a, b) => {
+        if (Boolean(a.p.pinned) !== Boolean(b.p.pinned)) return a.p.pinned ? -1 : 1;
+        if (a.lastUsed !== b.lastUsed) return b.lastUsed.localeCompare(a.lastUsed);
+        return (a.m.dLeft ?? 9999) - (b.m.dLeft ?? 9999);
+      })
       .slice(0, 6);
 
     if (activePlans.length > 0) {
@@ -2586,8 +2776,8 @@
         <div class="card" style="padding:10px 15px;">
           ${activePlans.map(({ p, m }) => `
             <div class="quick-item">
-              <div class="quick-info">
-                <div class="quick-title">${esc(p.name)}</div>
+              <div class="quick-info" style="cursor:pointer;" data-action="plan-detail" data-id="${esc(p.id)}">
+                <div class="quick-title">${p.pinned ? '★ ' : ''}${esc(p.name)}</div>
                 <div class="quick-sub">
                   ${esc(getSalonName(p.salonId))} · 
                   ${p.mode === 'session'
@@ -2763,9 +2953,15 @@
     const statusVal = filters[mode === 'session' ? 'sessionStatus' : 'vipStatus'];
     const salonVal = filters[mode === 'session' ? 'sessionSalon' : 'vipSalon'];
     const sortVal = filters[mode === 'session' ? 'sessionSort' : 'vipSort'] || 'purchase_desc';
+    const q = (filters[mode === 'session' ? 'sessionSearch' : 'vipSearch'] || '').trim().toLowerCase();
     return state.plans
       .filter(p => p.mode === mode)
       .filter(p => salonVal === 'all' || p.salonId === salonVal)
+      .filter(p => {
+        if (!q) return true;
+        const hay = `${p.name || ''} ${getSalonName(p.salonId)} ${p.note || ''}`.toLowerCase();
+        return hay.includes(q);
+      })
       .map(p => ({ p, m: computePlanMetrics(p) }))
       .filter(({ m }) => {
         if (statusVal === 'all') return true;
@@ -2775,6 +2971,7 @@
         return true;
       })
       .sort((a, b) => {
+        if (Boolean(a.p.pinned) !== Boolean(b.p.pinned)) return a.p.pinned ? -1 : 1;
         if (sortVal === 'expiry_asc') {
           return (a.m.dLeft ?? 99999) - (b.m.dLeft ?? 99999);
         }
@@ -2789,21 +2986,10 @@
     return `<span class="badge salon">${esc(expiryDate)} 到期</span>`;
   }
 
-  function renderSessionTab() {
-    const el = document.getElementById('tab-session');
-    const allCount = state.plans.filter(p => p.mode === 'session').length;
+  function buildSessionListHtml(allCount) {
     const list = getFilteredPlans('session');
-
-    let html = `
-      <div class="section-head" style="margin-top:0;">
-        <h2 class="section-title">療程模式（${allCount}）</h2>
-        <button type="button" class="btn btn-sm btn-primary" onclick="openPlanModal(null, 'session')">＋ 新增療程</button>
-      </div>
-      ${renderPlanFilters('session')}
-    `;
-
     if (list.length === 0) {
-      html += `
+      return `
         <div class="empty-state">
           <div class="empty-emoji">🧴</div>
           <div class="empty-title">${allCount === 0 ? '尚未新增療程方案' : '此篩選條件下暫無療程方案'}</div>
@@ -2811,66 +2997,70 @@
           ${allCount === 0 ? `<button type="button" class="btn btn-primary" onclick="openPlanModal(null, 'session')">新增療程 Plan</button>` : ''}
         </div>
       `;
-    } else {
-      html += `<div class="plan-grid">` + list.map(({ p, m }) => `
-        <article class="plan-card ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
-          <div class="plan-top clickable" data-action="plan-detail" data-id="${esc(p.id)}">
-            <div style="min-width:0;flex:1;">
-              <div class="plan-badges">
-                <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
-                <span class="badge">${esc(p.currency)}</span>
-                ${m.isDone ? `<span class="badge done">已完成</span>` : expiryBadge(m, p.expiryDate)}
-              </div>
-              <h3 class="plan-name">${esc(p.name)}</h3>
-            </div>
-            <div class="plan-main-num">
-              <div class="plan-big">${fmtNum(m.remainingSessions)} 次</div>
-              <div class="plan-big-sub">共 ${fmtNum(m.totalSessions)} 次</div>
-            </div>
-          </div>
-          <div class="progress-wrap">
-            <div class="progress-track"><div class="progress-fill" style="width:${m.pct}%"></div></div>
-          </div>
-          <div class="plan-meta-grid">
-            <div>
-              <div class="meta-label">購買金額</div>
-              <div class="meta-val">${fmtShortNum(m.planPaid)}</div>
-            </div>
-            <div>
-              <div class="meta-label">平均單次</div>
-              <div class="meta-val">${fmtShortNum(m.avgUnitCost)}/次</div>
-            </div>
-            <div>
-              <div class="meta-label">剩餘價值</div>
-              <div class="meta-val">${fmtShortNum(m.remainingValue)}</div>
-            </div>
-          </div>
-          <div class="plan-actions">
-            <button type="button" class="btn btn-primary" data-action="session-use" data-id="${esc(p.id)}">記錄使用</button>
-            <button type="button" class="btn btn-soft" data-action="topup" data-id="${esc(p.id)}">加次／續購</button>
-            <button type="button" class="btn btn-outline" data-action="plan-detail" data-id="${esc(p.id)}">詳情</button>
-          </div>
-        </article>
-      `).join('') + `</div>`;
     }
-    el.innerHTML = html;
+    return `<div class="plan-grid">` + list.map(({ p, m }) => `
+      <article class="plan-card ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
+        <div class="plan-top clickable" data-action="plan-detail" data-id="${esc(p.id)}">
+          <div style="min-width:0;flex:1;">
+            <div class="plan-badges">
+              <button type="button" class="pin-btn ${p.pinned ? 'pinned' : ''}" data-action="toggle-pin" data-id="${esc(p.id)}" aria-label="${p.pinned ? '取消置頂' : '置頂常用'}" title="${p.pinned ? '取消置頂' : '置頂常用'}">${p.pinned ? '★' : '☆'}</button>
+              <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
+              <span class="badge">${esc(p.currency)}</span>
+              ${m.isDone ? `<span class="badge done">已完成</span>` : expiryBadge(m, p.expiryDate)}
+            </div>
+            <h3 class="plan-name">${esc(p.name)}</h3>
+          </div>
+          <div class="plan-main-num">
+            <div class="plan-big">${fmtNum(m.remainingSessions)} 次</div>
+            <div class="plan-big-sub">共 ${fmtNum(m.totalSessions)} 次</div>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track"><div class="progress-fill" style="width:${m.pct}%"></div></div>
+        </div>
+        <div class="plan-meta-grid">
+          <div>
+            <div class="meta-label">購買金額</div>
+            <div class="meta-val">${fmtShortNum(m.planPaid)}</div>
+          </div>
+          <div>
+            <div class="meta-label">平均單次</div>
+            <div class="meta-val">${fmtShortNum(m.avgUnitCost)}/次</div>
+          </div>
+          <div>
+            <div class="meta-label">剩餘價值</div>
+            <div class="meta-val">${fmtShortNum(m.remainingValue)}</div>
+          </div>
+        </div>
+        <div class="plan-actions">
+          <button type="button" class="btn btn-primary" data-action="session-use" data-id="${esc(p.id)}">記錄使用</button>
+          <button type="button" class="btn btn-soft" data-action="topup" data-id="${esc(p.id)}">加次／續購</button>
+          <button type="button" class="btn btn-outline" data-action="plan-detail" data-id="${esc(p.id)}">詳情</button>
+        </div>
+      </article>
+    `).join('') + `</div>`;
   }
 
-  function renderVipTab() {
-    const el = document.getElementById('tab-vip');
-    const allCount = state.plans.filter(p => p.mode === 'vip').length;
-    const list = getFilteredPlans('vip');
+  function renderSessionTab() {
+    const el = document.getElementById('tab-session');
+    const allCount = state.plans.filter(p => p.mode === 'session').length;
 
     let html = `
       <div class="section-head" style="margin-top:0;">
-        <h2 class="section-title">VIP 扣款模式（${allCount}）</h2>
-        <button type="button" class="btn btn-sm btn-vip" onclick="openPlanModal(null, 'vip')">＋ 新增 VIP 卡</button>
+        <h2 class="section-title">療程模式（${allCount}）</h2>
+        <button type="button" class="btn btn-sm btn-primary" onclick="openPlanModal(null, 'session')">＋ 新增療程</button>
       </div>
-      ${renderPlanFilters('vip')}
+      ${allCount > 0 ? `<input type="search" class="search-input" placeholder="搜尋療程名稱、美容院或備註..." value="${esc(filters.sessionSearch)}" oncompositionstart="onTabSearchCompStart()" oncompositionend="onTabSearchCompEnd('session', this.value)" oninput="setTabSearch('session', this.value)">` : ''}
+      ${renderPlanFilters('session')}
+      <div id="sessionListWrap">${buildSessionListHtml(allCount)}</div>
     `;
+    el.innerHTML = html;
+  }
 
+  function buildVipListHtml(allCount) {
+    const list = getFilteredPlans('vip');
     if (list.length === 0) {
-      html += `
+      return `
         <div class="empty-state">
           <div class="empty-emoji">💳</div>
           <div class="empty-title">${allCount === 0 ? '尚未新增 VIP 儲值卡' : '此篩選條件下暫無 VIP 儲值卡'}</div>
@@ -2878,60 +3068,72 @@
           ${allCount === 0 ? `<button type="button" class="btn btn-vip" onclick="openPlanModal(null, 'vip')">新增 VIP 儲值卡</button>` : ''}
         </div>
       `;
-    } else {
-      html += `<div class="plan-grid">` + list.map(({ p, m }) => `
-        <article class="plan-card vip ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
-          <div class="plan-top clickable" data-action="plan-detail" data-id="${esc(p.id)}">
-            <div style="min-width:0;flex:1;">
-              <div class="plan-badges">
-                <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
-                <span class="badge vip">${esc(p.currency)}</span>
-                ${num(p.defaultDiscount) > 0 && num(p.defaultDiscount) < 10 ? `<span class="badge vip">預設 ${fmtNum(p.defaultDiscount)} 折</span>` : ''}
-                ${m.isDone ? `<span class="badge done">已用完</span>` : expiryBadge(m, p.expiryDate)}
-              </div>
-              <h3 class="plan-name">${esc(p.name)}</h3>
-            </div>
-            <div class="plan-main-num">
-              <div class="plan-big">${fmtShortNum(m.remainingBalance)}</div>
-              <div class="plan-big-sub">總額 ${fmtShortNum(m.totalLoaded)}</div>
-            </div>
-          </div>
-          <div class="progress-wrap">
-            <div class="progress-track"><div class="progress-fill" style="width:${m.pct}%"></div></div>
-          </div>
-          <div class="plan-meta-grid">
-            <div>
-              <div class="meta-label">實付本金</div>
-              <div class="meta-val">${fmtShortNum(m.totalPaid)}</div>
-            </div>
-            <div>
-              <div class="meta-label">贈送金額</div>
-              <div class="meta-val">${fmtShortNum(m.totalBonus)}</div>
-            </div>
-            <div>
-              <div class="meta-label">折算剩餘本金</div>
-              <div class="meta-val">${fmtShortNum(m.remainingPrincipalValue)}</div>
-            </div>
-          </div>
-          <div class="plan-actions">
-            <button type="button" class="btn btn-vip" data-action="vip-spend" data-id="${esc(p.id)}">扣款消費</button>
-            <button type="button" class="btn btn-soft-vip" data-action="topup" data-id="${esc(p.id)}">增值</button>
-            <button type="button" class="btn btn-outline" data-action="plan-detail" data-id="${esc(p.id)}">詳情</button>
-          </div>
-        </article>
-      `).join('') + `</div>`;
     }
+    return `<div class="plan-grid">` + list.map(({ p, m }) => `
+      <article class="plan-card vip ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
+        <div class="plan-top clickable" data-action="plan-detail" data-id="${esc(p.id)}">
+          <div style="min-width:0;flex:1;">
+            <div class="plan-badges">
+              <button type="button" class="pin-btn ${p.pinned ? 'pinned' : ''}" data-action="toggle-pin" data-id="${esc(p.id)}" aria-label="${p.pinned ? '取消置頂' : '置頂常用'}" title="${p.pinned ? '取消置頂' : '置頂常用'}">${p.pinned ? '★' : '☆'}</button>
+              <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
+              <span class="badge vip">${esc(p.currency)}</span>
+              ${num(p.defaultDiscount) > 0 && num(p.defaultDiscount) < 10 ? `<span class="badge vip">預設 ${fmtNum(p.defaultDiscount)} 折</span>` : ''}
+              ${m.isDone ? `<span class="badge done">已用完</span>` : expiryBadge(m, p.expiryDate)}
+            </div>
+            <h3 class="plan-name">${esc(p.name)}</h3>
+          </div>
+          <div class="plan-main-num">
+            <div class="plan-big">${fmtShortNum(m.remainingBalance)}</div>
+            <div class="plan-big-sub">總額 ${fmtShortNum(m.totalLoaded)}</div>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track"><div class="progress-fill" style="width:${m.pct}%"></div></div>
+        </div>
+        <div class="plan-meta-grid">
+          <div>
+            <div class="meta-label">實付本金</div>
+            <div class="meta-val">${fmtShortNum(m.totalPaid)}</div>
+          </div>
+          <div>
+            <div class="meta-label">贈送金額</div>
+            <div class="meta-val">${fmtShortNum(m.totalBonus)}</div>
+          </div>
+          <div>
+            <div class="meta-label">折算剩餘本金</div>
+            <div class="meta-val">${fmtShortNum(m.remainingPrincipalValue)}</div>
+          </div>
+        </div>
+        <div class="plan-actions">
+          <button type="button" class="btn btn-vip" data-action="vip-spend" data-id="${esc(p.id)}">扣款消費</button>
+          <button type="button" class="btn btn-soft-vip" data-action="topup" data-id="${esc(p.id)}">增值</button>
+          <button type="button" class="btn btn-outline" data-action="plan-detail" data-id="${esc(p.id)}">詳情</button>
+        </div>
+      </article>
+    `).join('') + `</div>`;
+  }
+
+  function renderVipTab() {
+    const el = document.getElementById('tab-vip');
+    const allCount = state.plans.filter(p => p.mode === 'vip').length;
+
+    let html = `
+      <div class="section-head" style="margin-top:0;">
+        <h2 class="section-title">VIP 扣款模式（${allCount}）</h2>
+        <button type="button" class="btn btn-sm btn-vip" onclick="openPlanModal(null, 'vip')">＋ 新增 VIP 卡</button>
+      </div>
+      ${allCount > 0 ? `<input type="search" class="search-input" placeholder="搜尋 VIP 卡名稱、美容院或備註..." value="${esc(filters.vipSearch)}" oncompositionstart="onTabSearchCompStart()" oncompositionend="onTabSearchCompEnd('vip', this.value)" oninput="setTabSearch('vip', this.value)">` : ''}
+      ${renderPlanFilters('vip')}
+      <div id="vipListWrap">${buildVipListHtml(allCount)}</div>
+    `;
     el.innerHTML = html;
   }
 
-  function renderTrialTab() {
-    const el = document.getElementById('tab-trial');
-    if (!el) return;
-    const allTrials = state.plans.filter(p => p.mode === 'trial');
+  function buildTrialListHtml(allTrials) {
     const statusVal = filters.trialStatus || 'all';
     const salonVal = filters.trialSalon || 'all';
-
     const sortVal = filters.trialSort || 'purchase_desc';
+    const q = (filters.trialSearch || '').trim().toLowerCase();
 
     const list = allTrials
       .filter(p => salonVal === 'all' || p.salonId === salonVal)
@@ -2941,13 +3143,77 @@
         if (statusVal === 'pending') return p.trialDone === false;
         return true;
       })
+      .filter(p => {
+        if (!q) return true;
+        const hay = `${p.name || ''} ${getSalonName(p.salonId)} ${p.beautician || ''} ${p.note || ''} ${(p.tags || []).join(' ')}`.toLowerCase();
+        return hay.includes(q);
+      })
       .sort((a, b) => comparePurchaseDate(a.purchaseDate, b.purchaseDate, sortVal));
+
+    if (list.length === 0) {
+      return `
+        <div class="empty-state">
+          <div class="empty-emoji">✨</div>
+          <div class="empty-title">${allTrials.length === 0 ? '尚未新增試做紀錄' : '此篩選條件下暫無試做紀錄'}</div>
+          <div class="empty-desc">記錄單次體驗價格、日期、美容師與感受，並自動計入總花費統計。</div>
+          ${allTrials.length === 0 ? `<button type="button" class="btn btn-trial" onclick="openPlanModal(null, 'trial')">新增試做紀錄</button>` : ''}
+        </div>
+      `;
+    }
+    return `<div class="plan-grid">` + list.map(p => {
+      const done = p.trialDone !== false;
+      const tagsHtml = Array.isArray(p.tags) && p.tags.length > 0
+        ? `<div class="tag-list">${p.tags.map(t => `<span class="tag-chip">${esc(t)}</span>`).join('')}</div>`
+        : '';
+      return `
+        <article class="plan-card trial ${done ? 'done' : ''}">
+          <div class="plan-top">
+            <div style="min-width:0;flex:1;">
+              <div class="plan-badges">
+                <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
+                <span class="badge trial">${esc(p.currency)}</span>
+                <span class="badge ${done ? 'done' : 'warn'}">${done ? '已完成' : '待體驗'}</span>
+                <span class="badge salon">${esc(p.purchaseDate || '早期紀錄')}</span>
+              </div>
+              <h3 class="plan-name">${esc(p.name)}</h3>
+            </div>
+            <div class="plan-main-num">
+              <div class="plan-big">${fmtShortNum(p.initialPaid)}</div>
+              <div class="plan-big-sub">${num(p.initialPaid) === 0 ? '免費體驗' : '實付金額'}</div>
+            </div>
+          </div>
+          ${(p.beautician || p.note || tagsHtml) ? `
+            <div style="font-size:12.5px;color:var(--text-muted);margin:6px 0 11px;line-height:1.5;">
+              ${p.beautician ? `<div>美容師：${esc(p.beautician)}</div>` : ''}
+              ${p.note ? `<div>${esc(p.note)}</div>` : ''}
+              ${tagsHtml}
+            </div>
+          ` : ''}
+          <div class="plan-actions actions-4">
+            <button type="button" class="btn btn-sm ${done ? 'btn-soft-trial' : 'btn-trial'}" data-action="toggle-trial" data-id="${esc(p.id)}">${done ? '設為待體驗' : '標記已完成'}</button>
+            <button type="button" class="btn btn-sm btn-soft" data-action="convert-trial" data-id="${esc(p.id)}">轉正式方案</button>
+            <button type="button" class="btn btn-sm btn-outline" data-action="edit-plan" data-id="${esc(p.id)}">編輯</button>
+            <button type="button" class="btn btn-sm btn-danger" data-action="delete-plan" data-id="${esc(p.id)}">刪除</button>
+          </div>
+        </article>
+      `;
+    }).join('') + `</div>`;
+  }
+
+  function renderTrialTab() {
+    const el = document.getElementById('tab-trial');
+    if (!el) return;
+    const allTrials = state.plans.filter(p => p.mode === 'trial');
+    const statusVal = filters.trialStatus || 'all';
+    const salonVal = filters.trialSalon || 'all';
+    const sortVal = filters.trialSort || 'purchase_desc';
 
     let html = `
       <div class="section-head" style="margin-top:0;">
         <h2 class="section-title">單次試做（${allTrials.length}）</h2>
         <button type="button" class="btn btn-sm btn-trial" onclick="openPlanModal(null, 'trial')">＋ 新增試做</button>
       </div>
+      ${allTrials.length > 0 ? `<input type="search" class="search-input" placeholder="搜尋試做項目、美容院、標籤或備註..." value="${esc(filters.trialSearch)}" oncompositionstart="onTabSearchCompStart()" oncompositionend="onTabSearchCompEnd('trial', this.value)" oninput="setTabSearch('trial', this.value)">` : ''}
       <div class="filter-bar">
         ${[['all', '全部'], ['pending', '待體驗'], ['done', '已完成']].map(([v, l]) =>
           `<button type="button" class="pill ${statusVal === v ? 'trial-active' : ''}" onclick="setTrialFilter('${v}')">${l}</button>`
@@ -2963,54 +3229,52 @@
           </select>
         ` : ''}
       </div>
+      <div id="trialListWrap">${buildTrialListHtml(allTrials)}</div>
     `;
-
-    if (list.length === 0) {
-      html += `
-        <div class="empty-state">
-          <div class="empty-emoji">✨</div>
-          <div class="empty-title">${allTrials.length === 0 ? '尚未新增試做紀錄' : '此篩選條件下暫無試做紀錄'}</div>
-          <div class="empty-desc">記錄單次體驗價格、日期、美容師與感受，並自動計入總花費統計。</div>
-          ${allTrials.length === 0 ? `<button type="button" class="btn btn-trial" onclick="openPlanModal(null, 'trial')">新增試做紀錄</button>` : ''}
-        </div>
-      `;
-    } else {
-      html += `<div class="plan-grid">` + list.map(p => {
-        const done = p.trialDone !== false;
-        return `
-          <article class="plan-card trial ${done ? 'done' : ''}">
-            <div class="plan-top">
-              <div style="min-width:0;flex:1;">
-                <div class="plan-badges">
-                  <span class="badge salon">${esc(getSalonName(p.salonId))}</span>
-                  <span class="badge trial">${esc(p.currency)}</span>
-                  <span class="badge ${done ? 'done' : 'warn'}">${done ? '已完成' : '待體驗'}</span>
-                  <span class="badge salon">${esc(p.purchaseDate || '早期紀錄')}</span>
-                </div>
-                <h3 class="plan-name">${esc(p.name)}</h3>
-              </div>
-              <div class="plan-main-num">
-                <div class="plan-big">${fmtShortNum(p.initialPaid)}</div>
-                <div class="plan-big-sub">${num(p.initialPaid) === 0 ? '免費體驗' : '實付金額'}</div>
-              </div>
-            </div>
-            ${(p.beautician || p.note) ? `
-              <div style="font-size:12.5px;color:var(--text-muted);margin:6px 0 11px;line-height:1.5;">
-                ${p.beautician ? `<div>美容師：${esc(p.beautician)}</div>` : ''}
-                ${p.note ? `<div>${esc(p.note)}</div>` : ''}
-              </div>
-            ` : ''}
-            <div class="plan-actions">
-              <button type="button" class="btn ${done ? 'btn-soft-trial' : 'btn-trial'}" data-action="toggle-trial" data-id="${esc(p.id)}">${done ? '設為待體驗' : '標記已完成'}</button>
-              <button type="button" class="btn btn-outline" data-action="edit-plan" data-id="${esc(p.id)}">編輯</button>
-              <button type="button" class="btn btn-danger" data-action="delete-plan" data-id="${esc(p.id)}">刪除</button>
-            </div>
-          </article>
-        `;
-      }).join('') + `</div>`;
-    }
     el.innerHTML = html;
   }
+
+  window.onTabSearchCompStart = function() { isComposingSearch = true; };
+  window.onTabSearchCompEnd = function(mode, val) {
+    isComposingSearch = false;
+    setTabSearch(mode, val);
+  };
+  window.setTabSearch = function(mode, val) {
+    if (isComposingSearch) return;
+    if (mode === 'session') {
+      filters.sessionSearch = val;
+      const wrap = document.getElementById('sessionListWrap');
+      if (wrap) wrap.innerHTML = buildSessionListHtml(state.plans.filter(p => p.mode === 'session').length);
+    } else if (mode === 'vip') {
+      filters.vipSearch = val;
+      const wrap = document.getElementById('vipListWrap');
+      if (wrap) wrap.innerHTML = buildVipListHtml(state.plans.filter(p => p.mode === 'vip').length);
+    } else if (mode === 'trial') {
+      filters.trialSearch = val;
+      const wrap = document.getElementById('trialListWrap');
+      if (wrap) wrap.innerHTML = buildTrialListHtml(state.plans.filter(p => p.mode === 'trial'));
+    }
+  };
+
+  window.togglePlanPin = function(id) {
+    const p = state.plans.find(x => x.id === id);
+    if (!p) return;
+    p.pinned = !p.pinned;
+    saveState();
+    showToast(p.pinned ? `已將「${p.name}」置頂為常用` : '已取消置頂');
+  };
+
+  window.convertTrialToPlan = function(trialId) {
+    const t = state.plans.find(x => x.id === trialId && x.mode === 'trial');
+    if (!t) return;
+    const sName = getSalonName(t.salonId);
+    openPlanModal(null, 'session', null, {
+      salonName: sName === '未分類店家' ? '' : sName,
+      name: t.name,
+      currency: t.currency,
+      note: t.note ? `由試做轉建｜${t.note}` : '由試做轉建'
+    });
+  };
 
   window.setTrialFilter = function(v) { filters.trialStatus = v; renderTrialTab(); };
   window.setTrialSalon = function(v) { filters.trialSalon = v; renderTrialTab(); };
@@ -3067,6 +3331,9 @@
     if (tx.nextDate) subParts.push(`下次: ${tx.nextDate}`);
 
     const dateDisplay = (!tx.date || tx.isLegacy) ? '早期紀錄' : tx.date;
+    const tagsHtml = Array.isArray(tx.tags) && tx.tags.length > 0
+      ? `<div class="tag-list">${tx.tags.map(t => `<span class="tag-chip">${esc(t)}</span>`).join('')}</div>`
+      : '';
 
     return `
       <div class="tx-item">
@@ -3075,6 +3342,7 @@
           <div class="tx-title">${esc(titleText)}</div>
           <div class="tx-sub">${esc(subParts.join(' · '))}</div>
           ${tx.note ? `<div class="tx-note">${esc(tx.note)}</div>` : ''}
+          ${tagsHtml}
         </div>
         <div class="tx-right">
           <div class="tx-amt ${amtCls}">${esc(amtText)}</div>
@@ -3103,7 +3371,8 @@
             p ? getSalonName(p.salonId) : '',
             tx.itemName || '',
             tx.beautician || '',
-            tx.note || ''
+            tx.note || '',
+            ...(Array.isArray(tx.tags) ? tx.tags : [])
           ].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
@@ -3371,7 +3640,7 @@
             <div class="setting-title">到期提醒天數</div>
             <div class="setting-desc">距離到期日前幾日開始提醒</div>
           </div>
-          <input type="number" min="1" max="180" class="form-control" style="width:92px;text-align:right;padding:7px 9px;" value="${esc(state.settings.expiryWarnDays)}" onchange="updateSetting('expiryWarnDays', Math.max(1, Math.min(180, parseInt(this.value, 10) || 30)))">
+          <input type="number" inputmode="numeric" min="1" max="180" class="form-control" style="width:92px;text-align:right;padding:7px 9px;" value="${esc(state.settings.expiryWarnDays)}" onchange="updateSetting('expiryWarnDays', Math.max(1, Math.min(180, parseInt(this.value, 10) || 30)))">
         </div>
         <div class="setting-row">
           <div>
@@ -3383,6 +3652,32 @@
             <option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>淺色模式</option>
             <option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>深色模式</option>
           </select>
+        </div>
+        <div class="setting-row" style="flex-direction:column;align-items:stretch;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div>
+              <div class="setting-title">跨幣別參考折合總計</div>
+              <div class="setting-desc">有多幣別時於總覽副標顯示參考合計（原帳目仍獨立）</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" ${state.settings.showConvertedTotal ? 'checked' : ''} onchange="updateSetting('showConvertedTotal', this.checked); openSettingsModal();">
+              <span class="slider"></span>
+            </label>
+          </div>
+          ${state.settings.showConvertedTotal ? `
+            <div class="fx-grid">
+              <label class="fx-field">
+                <span>1 HKD =</span>
+                <input type="number" inputmode="decimal" step="0.01" min="0.1" class="form-control" value="${esc((state.settings.rates?.HKD ?? DEFAULT_RATES.HKD))}" onchange="updateFxRate('HKD', this.value)">
+                <span>MOP</span>
+              </label>
+              <label class="fx-field">
+                <span>1 CNY =</span>
+                <input type="number" inputmode="decimal" step="0.01" min="0.1" class="form-control" value="${esc((state.settings.rates?.CNY ?? DEFAULT_RATES.CNY))}" onchange="updateFxRate('CNY', this.value)">
+                <span>MOP</span>
+              </label>
+            </div>
+          ` : ''}
         </div>
       </div>
 
@@ -3525,30 +3820,173 @@
     openSettingsModal();
   };
 
-  /* Modal Helpers */
+  /* Modal Helpers & Dirty Form Guard */
   function openModal(title, bodyHtml) {
+    modalFormDirty = false;
     document.getElementById('modalTitle').textContent = title;
-    document.getElementById('modalBody').innerHTML = bodyHtml;
+    const body = document.getElementById('modalBody');
+    body.innerHTML = bodyHtml;
     document.getElementById('modalBackdrop').classList.add('open');
     document.body.classList.add('modal-open');
+    const form = body.querySelector('form');
+    if (form) {
+      const markDirty = () => { modalFormDirty = true; };
+      form.addEventListener('input', markDirty, { once: true });
+      form.addEventListener('change', markDirty, { once: true });
+    }
   }
   window.closeModal = function() {
+    modalFormDirty = false;
     document.getElementById('modalBackdrop').classList.remove('open');
     document.body.classList.remove('modal-open');
+  };
+  window.requestCloseModal = async function() {
+    if (modalFormDirty) {
+      const ok = await showConfirm({
+        title: '放棄尚未儲存的內容？',
+        message: '您已編輯表單內容，關閉後未儲存的文字將會遺失。',
+        confirmText: '放棄並關閉',
+        cancelText: '繼續編輯',
+        danger: true
+      });
+      if (!ok) return;
+    }
+    closeModal();
   };
 
   function salonDatalistHtml() {
     return `<datalist id="salonOptions">${state.salons.map(s => `<option value="${esc(s.name)}"></option>`).join('')}</datalist>`;
   }
 
+  function getBeauticianSuggestions(salonId = '') {
+    const primary = [];
+    const others = [];
+    const seen = new Set();
+    const pushName = (name, isSameSalon) => {
+      const clean = (name || '').trim();
+      if (!clean || seen.has(clean.toLowerCase())) return;
+      seen.add(clean.toLowerCase());
+      (isSameSalon ? primary : others).push(clean);
+    };
+    for (const tx of state.transactions) {
+      if (!tx.beautician) continue;
+      const p = state.plans.find(x => x.id === tx.planId);
+      pushName(tx.beautician, Boolean(salonId && p && p.salonId === salonId));
+    }
+    for (const p of state.plans) {
+      if (!p.beautician) continue;
+      pushName(p.beautician, Boolean(salonId && p.salonId === salonId));
+    }
+    return [...primary, ...others].slice(0, 20);
+  }
+
+  function beauticianDatalistHtml(salonId = '') {
+    const list = getBeauticianSuggestions(salonId);
+    return `<datalist id="beauticianOptions">${list.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+  }
+
+  function getLastBeautician(planId) {
+    for (const tx of state.transactions) {
+      if (tx.planId === planId && tx.beautician) return tx.beautician;
+    }
+    return '';
+  }
+
+  function getVipItemSuggestions(planId = '', salonId = '') {
+    const primary = [];
+    const others = [];
+    const seen = new Set();
+    for (const tx of state.transactions) {
+      if (tx.type !== 'vip_spend' || !tx.itemName) continue;
+      const clean = tx.itemName.trim();
+      if (!clean || seen.has(clean.toLowerCase())) continue;
+      seen.add(clean.toLowerCase());
+      const p = state.plans.find(x => x.id === tx.planId);
+      const isMatch = tx.planId === planId || (salonId && p && p.salonId === salonId);
+      (isMatch ? primary : others).push(clean);
+    }
+    return [...primary, ...others].slice(0, 25);
+  }
+
+  function vipItemDatalistHtml(planId = '', salonId = '') {
+    const list = getVipItemSuggestions(planId, salonId);
+    return `<datalist id="vipItemOptions">${list.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+  }
+
+  function renderTagPicker(selectedTags = [], variant = '') {
+    const selSet = new Set(Array.isArray(selectedTags) ? selectedTags : []);
+    const cls = variant ? ` ${variant}` : '';
+    return `
+      <div class="form-group">
+        <label class="form-label">體驗標籤 <span class="opt">(可複選)</span></label>
+        <div class="chip-row" data-tag-picker>
+          ${EXP_TAGS.map(tag => `
+            <button type="button" class="chip-btn${cls}${selSet.has(tag) ? ' selected' : ''}" data-tag="${esc(tag)}" onclick="toggleTagChip(this)">${esc(tag)}</button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  window.toggleTagChip = function(btn) {
+    btn.classList.toggle('selected');
+    modalFormDirty = true;
+  };
+
+  function getSelectedTagsFromForm(formEl) {
+    if (!formEl) return [];
+    return [...formEl.querySelectorAll('[data-tag-picker] .chip-btn.selected')]
+      .map(b => b.dataset.tag)
+      .filter(Boolean);
+  }
+
+  function quickNextDateChipsHtml(nextInputId, baseDateInputId) {
+    return `
+      <div class="chip-row">
+        <button type="button" class="chip-btn" onclick="setQuickNextDate('${nextInputId}', '${baseDateInputId}', 14, 0)">+2週</button>
+        <button type="button" class="chip-btn" onclick="setQuickNextDate('${nextInputId}', '${baseDateInputId}', 21, 0)">+3週</button>
+        <button type="button" class="chip-btn" onclick="setQuickNextDate('${nextInputId}', '${baseDateInputId}', 28, 0)">+4週</button>
+        <button type="button" class="chip-btn" onclick="setQuickNextDate('${nextInputId}', '${baseDateInputId}', 0, 1)">+1個月</button>
+        <button type="button" class="chip-btn" onclick="setQuickNextDate('${nextInputId}', '${baseDateInputId}', -1, 0)">清除</button>
+      </div>
+    `;
+  }
+
+  window.setQuickNextDate = function(nextInputId, baseDateInputId, addDays, addMonths) {
+    const target = document.getElementById(nextInputId);
+    if (!target) return;
+    if (addDays < 0) {
+      target.value = '';
+      modalFormDirty = true;
+      return;
+    }
+    const baseVal = document.getElementById(baseDateInputId)?.value || todayStr();
+    const parts = baseVal.split('-').map(Number);
+    const d = (parts.length === 3 && parts.every(Number.isFinite))
+      ? new Date(parts[0], parts[1] - 1, parts[2])
+      : new Date();
+    if (addMonths > 0) d.setMonth(d.getMonth() + addMonths);
+    if (addDays > 0) d.setDate(d.getDate() + addDays);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    target.value = `${y}-${m}-${day}`;
+    modalFormDirty = true;
+  };
+
   /* 1. Add / Edit Plan Modal */
-  window.openPlanModal = function(planId = null, defaultMode = 'session', preTradeInPlanId = null) {
+  window.openPlanModal = function(planId = null, defaultMode = 'session', preTradeInPlanId = null, preFill = null) {
     const existing = planId ? state.plans.find(p => p.id === planId) : null;
     const mode = existing ? existing.mode : defaultMode;
-    const salonName = existing ? getSalonName(existing.salonId) : (preTradeInPlanId ? getSalonName(state.plans.find(x => x.id === preTradeInPlanId)?.salonId) : '');
+    const salonName = existing
+      ? getSalonName(existing.salonId)
+      : (preFill?.salonName || (preTradeInPlanId ? getSalonName(state.plans.find(x => x.id === preTradeInPlanId)?.salonId) : ''));
+    const initCurrency = existing?.currency || preFill?.currency || state.settings.displayCurrency;
+    const initName = existing ? existing.name : (preFill?.name || '');
+    const initNote = existing ? (existing.note || '') : (preFill?.note || '');
 
     const html = `
-      <form id="planForm" onsubmit="submitPlanForm(event, '${existing ? existing.id : ''}')">
+      <form id="planForm" onsubmit="submitPlanForm(event, '${esc(existing ? existing.id : '')}')">
         ${existing ? '' : `
           <div class="segmented segmented-3">
             <button type="button" class="seg-btn ${mode === 'session' ? 'active' : ''}" data-mode="session" onclick="switchPlanModalMode('session')">療程模式</button>
@@ -3556,7 +3994,7 @@
             <button type="button" class="seg-btn trial ${mode === 'trial' ? 'active' : ''}" data-mode="trial" onclick="switchPlanModalMode('trial')">單次試做</button>
           </div>
         `}
-        <input type="hidden" name="mode" id="pf_mode" value="${mode}">
+        <input type="hidden" name="mode" id="pf_mode" value="${esc(mode)}">
 
         <div class="form-group">
           <label class="form-label">美容院／店家名稱 *</label>
@@ -3566,16 +4004,16 @@
 
         <div class="form-group">
           <label class="form-label" id="pf_name_label">${mode === 'session' ? '療程名稱 *' : (mode === 'vip' ? 'VIP 帳戶／卡名稱 *' : '試做項目名稱 *')}</label>
-          <input type="text" class="form-control" name="name" id="pf_name_input" required placeholder="${mode === 'session' ? '例如：皮秒去斑 10 次' : (mode === 'vip' ? '例如：VIP 金卡儲值' : '例如：水光肌單次體驗')}" value="${esc(existing ? existing.name : '')}">
+          <input type="text" class="form-control" name="name" id="pf_name_input" required placeholder="${mode === 'session' ? '例如：皮秒去斑 10 次' : (mode === 'vip' ? '例如：VIP 金卡儲值' : '例如：水光肌單次體驗')}" value="${esc(initName)}">
         </div>
 
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">幣別</label>
             <select class="form-control" name="currency" id="pf_currency" onchange="updatePlanPreview()">
-              <option value="MOP" ${(existing?.currency || state.settings.displayCurrency) === 'MOP' ? 'selected' : ''}>MOP 澳門幣</option>
-              <option value="HKD" ${(existing?.currency || state.settings.displayCurrency) === 'HKD' ? 'selected' : ''}>HKD 港幣</option>
-              <option value="CNY" ${(existing?.currency || state.settings.displayCurrency) === 'CNY' ? 'selected' : ''}>CNY 人民幣</option>
+              <option value="MOP" ${initCurrency === 'MOP' ? 'selected' : ''}>MOP 澳門幣</option>
+              <option value="HKD" ${initCurrency === 'HKD' ? 'selected' : ''}>HKD 港幣</option>
+              <option value="CNY" ${initCurrency === 'CNY' ? 'selected' : ''}>CNY 人民幣</option>
             </select>
           </div>
           <div class="form-group">
@@ -3589,11 +4027,11 @@
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">${existing ? '初始總次數 *' : '總次數 *'}</label>
-              <input type="number" step="0.5" min="0.5" class="form-control" name="initialSessions" id="pf_sessions" value="${esc(existing?.initialSessions ?? 10)}" oninput="updatePlanPreview()">
+              <input type="number" inputmode="decimal" step="0.5" min="0.5" class="form-control" name="initialSessions" id="pf_sessions" value="${esc(existing?.initialSessions ?? 10)}" oninput="updatePlanPreview()">
             </div>
             <div class="form-group">
               <label class="form-label">${existing ? '初始購買金額 *' : '購買總金額 *'}</label>
-              <input type="number" step="0.01" min="0" class="form-control" name="initialPaid" id="pf_session_paid" placeholder="0" value="${esc(existing?.mode === 'session' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
+              <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="initialPaid" id="pf_session_paid" placeholder="0" value="${esc(existing?.mode === 'session' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
             </div>
           </div>
         </div>
@@ -3603,16 +4041,16 @@
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">${existing ? '初始實付本金 *' : '實付金額（本金）*'}</label>
-              <input type="number" step="0.01" min="0" class="form-control" name="vipPaid" id="pf_vip_paid" placeholder="例如：10000" value="${esc(existing?.mode === 'vip' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
+              <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="vipPaid" id="pf_vip_paid" placeholder="例如：10000" value="${esc(existing?.mode === 'vip' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
             </div>
             <div class="form-group">
               <label class="form-label">贈送金額 <span class="opt">(選填)</span></label>
-              <input type="number" step="0.01" min="0" class="form-control" name="vipBonus" id="pf_vip_bonus" placeholder="0" value="${esc(existing?.mode === 'vip' ? existing.initialBonus : 0)}" oninput="updatePlanPreview()">
+              <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="vipBonus" id="pf_vip_bonus" placeholder="0" value="${esc(existing?.mode === 'vip' ? existing.initialBonus : 0)}" oninput="updatePlanPreview()">
             </div>
           </div>
           <div class="form-group">
             <label class="form-label">預設會員折扣 <span class="opt">(選填，如 8 代表 8 折)</span></label>
-            <input type="number" step="0.1" min="0.1" max="10" class="form-control" name="defaultDiscount" placeholder="10（無折扣）" value="${esc(existing?.defaultDiscount || '')}">
+            <input type="number" inputmode="decimal" step="0.1" min="0.1" max="10" class="form-control" name="defaultDiscount" placeholder="10（無折扣）" value="${esc(existing?.defaultDiscount || '')}">
           </div>
         </div>
 
@@ -3621,7 +4059,7 @@
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">試做實付金額 *</label>
-              <input type="number" step="0.01" min="0" class="form-control" name="trialPaid" id="pf_trial_paid" placeholder="0（免費體驗可填 0）" value="${esc(existing?.mode === 'trial' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
+              <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="trialPaid" id="pf_trial_paid" placeholder="0（免費體驗可填 0）" value="${esc(existing?.mode === 'trial' ? existing.initialPaid : '')}" oninput="updatePlanPreview()">
             </div>
             <div class="form-group">
               <label class="form-label">試做狀態</label>
@@ -3633,14 +4071,16 @@
           </div>
           <div class="form-group">
             <label class="form-label">美容師 <span class="opt">(選填)</span></label>
-            <input type="text" class="form-control" name="trialBeautician" placeholder="姓名" value="${esc(existing?.beautician || '')}">
+            <input type="text" class="form-control" name="trialBeautician" list="beauticianOptions" placeholder="姓名" value="${esc(existing?.beautician || '')}">
+            ${beauticianDatalistHtml(existing?.salonId || '')}
           </div>
+          ${renderTagPicker(existing?.tags || [], 'trial')}
         </div>
 
         <div class="calc-preview ${mode === 'vip' ? 'vip' : (mode === 'trial' ? 'trial' : '')}" id="pf_preview"></div>
 
         ${existing ? '' : `
-          <div id="pf_tradein_wrap" style="display:${mode === 'trial' ? 'none' : 'block'};background:#F7F9F7;border:1px dashed #C7D4CB;border-radius:12px;padding:11px 12px;margin-bottom:13px;">
+          <div id="pf_tradein_wrap" style="display:${mode === 'trial' ? 'none' : 'block'};background:var(--surface-subtle);border:1px dashed var(--border);border-radius:12px;padding:11px 12px;margin-bottom:13px;">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--primary-dark);cursor:pointer;">
               <input type="checkbox" name="useTradeIn" id="pf_use_tradein" onchange="toggleTradeInSection(this.checked)">
               使用舊方案折抵金額（不重複計算累計總花費）
@@ -3655,11 +4095,11 @@
               <div class="form-row">
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" id="pf_tradein_qty_label">扣除舊方案數量</label>
-                  <input type="number" step="0.5" min="0" class="form-control" name="tradeInQty" id="pf_tradein_qty" oninput="updateTradeInValueEstimate()">
+                  <input type="number" inputmode="decimal" step="0.5" min="0" class="form-control" name="tradeInQty" id="pf_tradein_qty" oninput="updateTradeInValueEstimate()">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label">實際折抵金額</label>
-                  <input type="number" step="0.01" min="0" class="form-control" name="tradeInAmount" id="pf_tradein_amt" placeholder="0" oninput="updatePlanPreview()">
+                  <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="tradeInAmount" id="pf_tradein_amt" placeholder="0" oninput="updatePlanPreview()">
                 </div>
               </div>
               <div class="hint-text" id="pf_tradein_hint">折抵後將自動於舊方案記錄「折抵轉出」，新方案只計實付新現金。</div>
@@ -3674,13 +4114,13 @@
 
         <div class="form-group">
           <label class="form-label">備註 <span class="opt">(選填)</span></label>
-          <textarea class="form-control" name="note" placeholder="條款、贈品、銷售同事等備註">${esc(existing?.note || '')}</textarea>
+          <textarea class="form-control" name="note" placeholder="條款、贈品、銷售同事等備註">${esc(initNote)}</textarea>
         </div>
 
-        <button type="submit" class="btn ${mode === 'vip' ? 'btn-vip' : 'btn-primary'} btn-block" id="pf_submit_btn">${existing ? '儲存修改' : '建立 Plan'}</button>
+        <button type="submit" class="btn ${mode === 'vip' ? 'btn-vip' : (mode === 'trial' ? 'btn-trial' : 'btn-primary')} btn-block" id="pf_submit_btn">${existing ? '儲存修改' : '建立 Plan'}</button>
       </form>
     `;
-    openModal(existing ? '編輯 Plan' : '新增護理方案', html);
+    openModal(existing ? '編輯 Plan' : (preFill ? '從試做轉建正式方案' : '新增護理方案'), html);
     if (!existing) {
       populateTradeInSelect(preTradeInPlanId);
       if (preTradeInPlanId) {
@@ -3867,6 +4307,9 @@
       data.initialPaid = Math.max(0, num(f.get('trialPaid'), 0));
       data.trialDone = f.get('trialStatus') !== 'pending';
       data.beautician = (f.get('trialBeautician') || '').trim();
+      const trialTags = getSelectedTagsFromForm(e.target);
+      if (trialTags.length > 0) data.tags = trialTags;
+      else data.tags = [];
     }
 
     if (existingId) {
@@ -3949,6 +4392,7 @@
     const isLegacy = Boolean(tx?.isLegacy);
     const initSessions = tx?.sessions ?? 1;
     const initAmt = m.avgUnitCost > 0 ? Math.round(num(initSessions) * m.avgUnitCost * 100) / 100 : '';
+    const initBeautician = tx ? (tx.beautician || '') : getLastBeautician(p.id);
 
     const html = `
       <form onsubmit="submitSessionUse(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}')">
@@ -3967,29 +4411,32 @@
           </div>
           <div class="form-group">
             <label class="form-label">扣除次數 *</label>
-            <input type="number" step="0.5" min="0.5" class="form-control" name="sessions" id="su_sessions" required value="${esc(initSessions)}" oninput="calcAmountFromSessions(${m.avgUnitCost})">
+            <input type="number" inputmode="decimal" step="0.5" min="0.5" class="form-control" name="sessions" id="su_sessions" required value="${esc(initSessions)}" oninput="calcAmountFromSessions(${m.avgUnitCost})">
           </div>
         </div>
         ${m.avgUnitCost > 0 ? `
-          <div class="form-group" style="background:#F6F8F6;border:1px dashed var(--border);border-radius:10px;padding:9px 11px;">
+          <div class="form-group" style="background:var(--surface-subtle);border:1px dashed var(--border);border-radius:10px;padding:9px 11px;">
             <label class="form-label" style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">對應已用金額（平均單次 ${esc(fmtMoney(m.avgUnitCost, p.currency))}，改次數或改金額均可雙向換算）</label>
-            <input type="number" step="0.01" min="0" class="form-control" id="su_amount_helper" value="${esc(initAmt)}" placeholder="輸入已知已用金額，自動換算次數" oninput="calcSessionsFromAmount(${m.avgUnitCost})">
+            <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" id="su_amount_helper" value="${esc(initAmt)}" placeholder="輸入已知已用金額，自動換算次數" oninput="calcSessionsFromAmount(${m.avgUnitCost})">
           </div>
         ` : ''}
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">額外加購金額 <span class="opt">(${esc(p.currency)})</span></label>
-            <input type="number" step="0.01" min="0" class="form-control" name="extraCost" placeholder="0" value="${esc(tx?.extraCost || '')}">
+            <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="extraCost" placeholder="0" value="${esc(tx?.extraCost || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">美容師 <span class="opt">(選填)</span></label>
-            <input type="text" class="form-control" name="beautician" placeholder="姓名" value="${esc(tx?.beautician || '')}">
+            <input type="text" class="form-control" name="beautician" list="beauticianOptions" placeholder="姓名" value="${esc(initBeautician)}">
+            ${beauticianDatalistHtml(p.salonId)}
           </div>
         </div>
         <div class="form-group">
           <label class="form-label">下次預約日期 <span class="opt">(選填)</span></label>
-          <input type="date" class="form-control" name="nextDate" value="${esc(tx?.nextDate || '')}">
+          <input type="date" class="form-control" name="nextDate" id="su_next_date" value="${esc(tx?.nextDate || '')}">
+          ${quickNextDateChipsHtml('su_next_date', 'su_date')}
         </div>
+        ${renderTagPicker(tx?.tags || [])}
         <div class="form-group">
           <label class="form-label">療程備註 <span class="opt">(感受／皮膚狀況)</span></label>
           <textarea class="form-control" name="note" placeholder="例如：本次加強保濕，無紅腫反應">${esc(tx?.note || '')}</textarea>
@@ -4004,6 +4451,7 @@
     e.preventDefault();
     const f = new FormData(e.target);
     const isLegacy = f.get('isLegacy') === 'on';
+    const tags = getSelectedTagsFromForm(e.target);
     const data = {
       id: editTxId || uid('tx'),
       planId,
@@ -4015,6 +4463,7 @@
       beautician: (f.get('beautician') || '').trim(),
       nextDate: f.get('nextDate') || '',
       note: (f.get('note') || '').trim(),
+      tags,
       createdAt: new Date().toISOString()
     };
     if (editTxId) {
@@ -4036,12 +4485,14 @@
     const m = computePlanMetrics(p);
     const tx = editTxId ? state.transactions.find(t => t.id === editTxId) : null;
     const discount = num(p.defaultDiscount, 10) || 10;
+    const avail = m.remainingBalance + (tx ? num(tx.amount) : 0);
+    const initBeautician = tx ? (tx.beautician || '') : getLastBeautician(p.id);
 
     const html = `
-      <form onsubmit="submitVipSpend(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}', ${m.remainingBalance + (tx ? num(tx.amount) : 0)})">
+      <form onsubmit="submitVipSpend(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}', ${avail})">
         <div class="calc-preview vip">
           <span>${esc(p.name)}</span>
-          <span>可用餘額：<strong>${esc(fmtMoney(m.remainingBalance + (tx ? num(tx.amount) : 0), p.currency))}</strong></span>
+          <span>可用餘額：<strong>${esc(fmtMoney(avail, p.currency))}</strong></span>
         </div>
 
         <div class="form-row">
@@ -4055,7 +4506,8 @@
           </div>
           <div class="form-group">
             <label class="form-label">所做項目 *</label>
-            <input type="text" class="form-control" name="itemName" required placeholder="例如：補水護理" value="${esc(tx?.itemName || '')}">
+            <input type="text" class="form-control" name="itemName" list="vipItemOptions" required placeholder="例如：補水護理" value="${esc(tx?.itemName || '')}">
+            ${vipItemDatalistHtml(p.id, p.salonId)}
           </div>
         </div>
 
@@ -4067,22 +4519,22 @@
         <div class="form-row" id="vs_orig_row" style="display:none;">
           <div class="form-group">
             <label class="form-label">項目原價 (${esc(p.currency)})</label>
-            <input type="number" step="0.01" min="0" class="form-control" id="vs_orig_price" placeholder="0" oninput="calcVipFromOrig(${discount})">
+            <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" id="vs_orig_price" placeholder="0" oninput="calcVipFromOrig(${discount})">
           </div>
           <div class="form-group">
             <label class="form-label">折數</label>
-            <input type="number" step="0.1" min="0.1" max="10" class="form-control" id="vs_discount" value="${esc(discount)}" oninput="calcVipFromOrig()">
+            <input type="number" inputmode="decimal" step="0.1" min="0.1" max="10" class="form-control" id="vs_discount" value="${esc(discount)}" oninput="calcVipFromOrig()">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">從 VIP 實扣金額 * (${esc(p.currency)})</label>
-            <input type="number" step="0.01" min="0" class="form-control" name="amount" id="vs_amount" required value="${esc(tx?.amount ?? '')}" oninput="updateVipSpendPreview(${m.remainingBalance + (tx ? num(tx.amount) : 0)}, '${esc(p.currency)}')">
+            <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="amount" id="vs_amount" required value="${esc(tx?.amount ?? '')}" oninput="updateVipSpendPreview(${avail}, '${esc(p.currency)}')">
           </div>
           <div class="form-group">
             <label class="form-label">另付差額 <span class="opt">(現金／卡)</span></label>
-            <input type="number" step="0.01" min="0" class="form-control" name="extraCost" id="vs_extra" placeholder="0" value="${esc(tx?.extraCost || '')}">
+            <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="extraCost" id="vs_extra" placeholder="0" value="${esc(tx?.extraCost || '')}">
           </div>
         </div>
 
@@ -4091,13 +4543,18 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">美容師 <span class="opt">(選填)</span></label>
-            <input type="text" class="form-control" name="beautician" placeholder="姓名" value="${esc(tx?.beautician || '')}">
+            <input type="text" class="form-control" name="beautician" list="beauticianOptions" placeholder="姓名" value="${esc(initBeautician)}">
+            ${beauticianDatalistHtml(p.salonId)}
           </div>
           <div class="form-group">
             <label class="form-label">下次預約 <span class="opt">(選填)</span></label>
-            <input type="date" class="form-control" name="nextDate" value="${esc(tx?.nextDate || '')}">
+            <input type="date" class="form-control" name="nextDate" id="vs_next_date" value="${esc(tx?.nextDate || '')}">
           </div>
         </div>
+        <div class="form-group" style="margin-top:-6px;">
+          ${quickNextDateChipsHtml('vs_next_date', 'vs_date')}
+        </div>
+        ${renderTagPicker(tx?.tags || [], 'vip')}
         <div class="form-group">
           <label class="form-label">備註 <span class="opt">(選填)</span></label>
           <textarea class="form-control" name="note" placeholder="項目細節、下次建議">${esc(tx?.note || '')}</textarea>
@@ -4106,7 +4563,7 @@
       </form>
     `;
     openModal(tx ? '編輯 VIP 扣款紀錄' : 'VIP 消費扣款', html);
-    updateVipSpendPreview(m.remainingBalance + (tx ? num(tx.amount) : 0), p.currency);
+    updateVipSpendPreview(avail, p.currency);
   };
 
   window.toggleVipInputMode = function(mode) {
@@ -4125,6 +4582,21 @@
     }
   };
 
+  window.splitVipOverflow = function(avail, cur) {
+    const amtInput = document.getElementById('vs_amount');
+    const extraInput = document.getElementById('vs_extra');
+    if (!amtInput || !extraInput) return;
+    const currentAmt = num(amtInput.value);
+    const safeAvail = Math.max(0, Math.round(avail * 100) / 100);
+    const overflow = Math.max(0, Math.round((currentAmt - safeAvail) * 100) / 100);
+    if (overflow <= 0) return;
+    amtInput.value = safeAvail;
+    extraInput.value = Math.round((num(extraInput.value) + overflow) * 100) / 100;
+    modalFormDirty = true;
+    updateVipSpendPreview(avail, cur);
+    showToast('已拆為 VIP 餘額＋另付差額');
+  };
+
   window.updateVipSpendPreview = function(avail, cur) {
     const amt = num(document.getElementById('vs_amount')?.value);
     const prev = document.getElementById('vs_preview');
@@ -4132,7 +4604,10 @@
     const after = avail - amt;
     if (after < -0.01) {
       prev.className = 'calc-preview warn';
-      prev.innerHTML = `<span>超過餘額 <strong>${esc(fmtMoney(Math.abs(after), cur))}</strong>，建議改填實扣 ${fmtShortNum(avail)} 並把差額填入「另付差額」</span>`;
+      prev.innerHTML = `
+        <span style="flex:1;min-width:180px;">超過餘額 <strong>${esc(fmtMoney(Math.abs(after), cur))}</strong></span>
+        <button type="button" class="btn btn-sm btn-vip" onclick="splitVipOverflow(${avail}, '${esc(cur)}')">一鍵拆成餘額＋差額</button>
+      `;
     } else {
       prev.className = 'calc-preview vip';
       prev.innerHTML = `<span>扣款後預計餘額：</span><strong>${esc(fmtMoney(Math.max(0, after), cur))}</strong>`;
@@ -4143,6 +4618,7 @@
     e.preventDefault();
     const f = new FormData(e.target);
     const isLegacy = f.get('isLegacy') === 'on';
+    const tags = getSelectedTagsFromForm(e.target);
     const data = {
       id: editTxId || uid('tx'),
       planId,
@@ -4155,6 +4631,7 @@
       beautician: (f.get('beautician') || '').trim(),
       nextDate: f.get('nextDate') || '',
       note: (f.get('note') || '').trim(),
+      tags,
       createdAt: new Date().toISOString()
     };
     if (editTxId) {
@@ -5032,9 +5509,9 @@
     if (e.target === e.currentTarget) closeConfirm(false);
   });
 
-  /* Modal Backdrop Click & ESC Key Dismissal */
+  /* Modal Backdrop Click & ESC Key Dismissal (with dirty form guard) */
   document.getElementById('modalBackdrop')?.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeModal();
+    if (e.target === e.currentTarget) requestCloseModal();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -5045,8 +5522,17 @@
       return;
     }
     const modalOpen = document.getElementById('modalBackdrop')?.classList.contains('open');
-    if (modalOpen) closeModal();
+    if (modalOpen) requestCloseModal();
   });
+
+  window.updateFxRate = function(cur, val) {
+    if (cur !== 'HKD' && cur !== 'CNY') return;
+    const n = parseFloat(val);
+    if (!Number.isFinite(n) || n <= 0) return;
+    state.settings.rates = { ...DEFAULT_RATES, ...(state.settings.rates || {}), [cur]: Math.round(n * 1000) / 1000 };
+    saveState();
+    showToast(`已更新 ${cur} 參考匯率`);
+  };
 
   /* Toast with Optional Undo Action */
   let toastTimer = null;
@@ -5099,6 +5585,8 @@
       case 'edit-plan': openPlanModal(id); break;
       case 'delete-plan': deletePlan(id); break;
       case 'toggle-trial': toggleTrialDone(id); break;
+      case 'toggle-pin': togglePlanPin(id); break;
+      case 'convert-trial': convertTrialToPlan(id); break;
       case 'trade-out': openPlanModal(null, mode || 'session', id); break;
       case 'edit-tx': editTx(id); break;
       case 'delete-tx': deleteTx(id); break;
