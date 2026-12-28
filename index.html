@@ -166,6 +166,8 @@
   .cloud-pill.syncing .cloud-dot { background: var(--warning); animation: pulse 1s infinite; }
   .cloud-pill.error .cloud-dot { background: var(--danger); }
   .cloud-pill.error { color: var(--danger); border-color: #ECCBC7; background: var(--danger-soft); }
+  .cloud-pill.conflict .cloud-dot { background: var(--warning); animation: pulse 1.2s infinite; }
+  .cloud-pill.conflict { color: #8A5D16; border-color: #EBD7B4; background: var(--warning-soft); }
 
   @keyframes pulse {
     0%, 100% { opacity: 1; transform: scale(1); }
@@ -1228,6 +1230,10 @@
   const CLOUD_KEY = 'beauty_plan_tracker_cloud_v1';
 
   const CURRENCIES = ['MOP', 'HKD', 'CNY'];
+  const VALID_MODES = ['session', 'vip', 'trial'];
+  const VALID_TX_TYPES = ['session_use', 'session_topup', 'vip_spend', 'vip_topup', 'trade_out'];
+  const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+  const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
 
   const defaultState = () => ({
     version: 1,
@@ -1243,8 +1249,192 @@
 
   const defaultCloud = () => ({
     autoSync: true,
-    lastSyncedAt: ''
+    lastSyncedAt: '',
+    lastSyncedUpdatedAt: '',
+    lastUid: ''
   });
+
+  function isSafeId(v) {
+    return typeof v === 'string' && SAFE_ID_RE.test(v);
+  }
+
+  function cleanStr(v, maxLen = 500) {
+    return String(v ?? '').trim().slice(0, maxLen);
+  }
+
+  function cleanDateStr(v) {
+    const s = String(v ?? '').trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+  }
+
+  function cleanIsoStr(v, fallback = '') {
+    const s = String(v ?? '').trim();
+    if (!s) return fallback;
+    const t = Date.parse(s);
+    return Number.isFinite(t) ? new Date(t).toISOString() : fallback;
+  }
+
+  function cleanNonNeg(v, fallback = 0) {
+    const n = parseFloat(v);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  }
+
+  function sanitizeState(raw) {
+    const base = defaultState();
+    if (!raw || typeof raw !== 'object') return base;
+
+    const rawSettings = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+    const displayCurrency = CURRENCIES.includes(rawSettings.displayCurrency)
+      ? rawSettings.displayCurrency
+      : base.settings.displayCurrency;
+    const warnDaysRaw = parseInt(rawSettings.expiryWarnDays, 10);
+    const expiryWarnDays = Number.isFinite(warnDaysRaw)
+      ? Math.max(1, Math.min(180, warnDaysRaw))
+      : base.settings.expiryWarnDays;
+
+    const salonIdMap = new Map();
+    const usedSalonIds = new Set();
+    const salons = [];
+    if (Array.isArray(raw.salons)) {
+      for (const s of raw.salons) {
+        if (!s || typeof s !== 'object') continue;
+        const name = cleanStr(s.name, 120);
+        if (!name) continue;
+        const origId = typeof s.id === 'string' ? s.id : '';
+        let safeId = isSafeId(origId) && !usedSalonIds.has(origId) ? origId : uid('sal');
+        usedSalonIds.add(safeId);
+        if (origId) salonIdMap.set(origId, safeId);
+        salons.push({ id: safeId, name });
+      }
+    }
+
+    const planIdMap = new Map();
+    const usedPlanIds = new Set();
+    const rawPlans = Array.isArray(raw.plans) ? raw.plans : [];
+    const plans = [];
+    for (const p of rawPlans) {
+      if (!p || typeof p !== 'object') continue;
+      const mode = VALID_MODES.includes(p.mode) ? p.mode : 'session';
+      const name = cleanStr(p.name, 160);
+      if (!name) continue;
+      const origId = typeof p.id === 'string' ? p.id : '';
+      const safeId = isSafeId(origId) && !usedPlanIds.has(origId) ? origId : uid('plan');
+      usedPlanIds.add(safeId);
+      if (origId) planIdMap.set(origId, safeId);
+
+      const origSalonId = typeof p.salonId === 'string' ? p.salonId : '';
+      const salonId = salonIdMap.get(origSalonId) || (usedSalonIds.has(origSalonId) ? origSalonId : '');
+      const currency = CURRENCIES.includes(p.currency) ? p.currency : 'MOP';
+
+      const cleanPlan = {
+        id: safeId,
+        mode,
+        salonId,
+        name,
+        currency,
+        purchaseDate: cleanDateStr(p.purchaseDate),
+        expiryDate: mode === 'trial' ? '' : cleanDateStr(p.expiryDate),
+        note: cleanStr(p.note, 1000)
+      };
+
+      if (mode === 'session') {
+        cleanPlan.initialSessions = Math.max(0.5, cleanNonNeg(p.initialSessions, 1));
+        cleanPlan.initialPaid = cleanNonNeg(p.initialPaid, 0);
+      } else if (mode === 'vip') {
+        cleanPlan.initialPaid = cleanNonNeg(p.initialPaid, 0);
+        cleanPlan.initialBonus = cleanNonNeg(p.initialBonus, 0);
+        const d = parseFloat(p.defaultDiscount);
+        cleanPlan.defaultDiscount = Number.isFinite(d) && d > 0 && d <= 10 ? d : 10;
+      } else {
+        cleanPlan.initialPaid = cleanNonNeg(p.initialPaid, 0);
+        cleanPlan.trialDone = p.trialDone !== false;
+        cleanPlan.beautician = cleanStr(p.beautician, 80);
+      }
+
+      const tradeInAmount = cleanNonNeg(p.tradeInAmount, 0);
+      if (tradeInAmount > 0 && mode !== 'trial') {
+        cleanPlan.tradeInAmount = tradeInAmount;
+        if (typeof p.tradeInFromPlanId === 'string' && p.tradeInFromPlanId) {
+          cleanPlan._rawTradeInFromPlanId = p.tradeInFromPlanId;
+        }
+        if (p.tradeInFromPlanName) {
+          cleanPlan.tradeInFromPlanName = cleanStr(p.tradeInFromPlanName, 160);
+        }
+      }
+      plans.push(cleanPlan);
+    }
+
+    for (const p of plans) {
+      if (p._rawTradeInFromPlanId) {
+        const mapped = planIdMap.get(p._rawTradeInFromPlanId) || (isSafeId(p._rawTradeInFromPlanId) ? p._rawTradeInFromPlanId : '');
+        if (mapped) p.tradeInFromPlanId = mapped;
+        delete p._rawTradeInFromPlanId;
+      }
+    }
+
+    const usedTxIds = new Set();
+    const transactions = [];
+    if (Array.isArray(raw.transactions)) {
+      for (const t of raw.transactions) {
+        if (!t || typeof t !== 'object') continue;
+        if (!VALID_TX_TYPES.includes(t.type)) continue;
+        const origPlanId = typeof t.planId === 'string' ? t.planId : '';
+        const planId = planIdMap.get(origPlanId) || (usedPlanIds.has(origPlanId) ? origPlanId : '');
+        if (!planId) continue;
+
+        const origId = typeof t.id === 'string' ? t.id : '';
+        const safeId = isSafeId(origId) && !usedTxIds.has(origId) ? origId : uid('tx');
+        usedTxIds.add(safeId);
+
+        const cleanTx = {
+          id: safeId,
+          planId,
+          type: t.type,
+          date: t.isLegacy ? '' : cleanDateStr(t.date),
+          isLegacy: Boolean(t.isLegacy),
+          note: cleanStr(t.note, 1000),
+          createdAt: cleanIsoStr(t.createdAt, new Date().toISOString())
+        };
+
+        if (t.type === 'session_use') {
+          cleanTx.sessions = Math.max(0.5, cleanNonNeg(t.sessions, 1));
+          cleanTx.extraCost = cleanNonNeg(t.extraCost, 0);
+          cleanTx.beautician = cleanStr(t.beautician, 80);
+          cleanTx.nextDate = cleanDateStr(t.nextDate);
+        } else if (t.type === 'session_topup') {
+          cleanTx.sessions = Math.max(0.5, cleanNonNeg(t.sessions, 1));
+          cleanTx.amount = cleanNonNeg(t.amount, 0);
+        } else if (t.type === 'vip_spend') {
+          cleanTx.itemName = cleanStr(t.itemName, 160);
+          cleanTx.amount = cleanNonNeg(t.amount, 0);
+          cleanTx.extraCost = cleanNonNeg(t.extraCost, 0);
+          cleanTx.beautician = cleanStr(t.beautician, 80);
+          cleanTx.nextDate = cleanDateStr(t.nextDate);
+        } else if (t.type === 'vip_topup') {
+          cleanTx.paidAmount = cleanNonNeg(t.paidAmount, 0);
+          cleanTx.bonusAmount = cleanNonNeg(t.bonusAmount, 0);
+        } else if (t.type === 'trade_out') {
+          cleanTx.sessions = cleanNonNeg(t.sessions, 0);
+          cleanTx.amount = cleanNonNeg(t.amount, 0);
+          cleanTx.tradeValue = cleanNonNeg(t.tradeValue, 0);
+          const origTarget = typeof t.targetPlanId === 'string' ? t.targetPlanId : '';
+          const mappedTarget = planIdMap.get(origTarget) || (isSafeId(origTarget) ? origTarget : '');
+          if (mappedTarget) cleanTx.targetPlanId = mappedTarget;
+          if (t.targetPlanName) cleanTx.targetPlanName = cleanStr(t.targetPlanName, 160);
+        }
+        transactions.push(cleanTx);
+      }
+    }
+
+    return {
+      version: 1,
+      updatedAt: cleanIsoStr(raw.updatedAt, base.updatedAt),
+      settings: { displayCurrency, expiryWarnDays },
+      salons,
+      plans,
+      transactions
+    };
+  }
 
   let state = loadState();
   let cloud = loadCloud();
@@ -1265,20 +1455,16 @@
   };
   let syncTimer = null;
   let syncStatus = 'local';
+  let pendingCloudPush = false;
+  let cloudCheckedForUid = '';
+  let cloudConflictData = null;
+  let isComposingSearch = false;
 
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      const parsed = JSON.parse(raw);
-      return {
-        ...defaultState(),
-        ...parsed,
-        settings: { ...defaultState().settings, ...(parsed.settings || {}) },
-        salons: Array.isArray(parsed.salons) ? parsed.salons : [],
-        plans: Array.isArray(parsed.plans) ? parsed.plans : [],
-        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
-      };
+      return sanitizeState(JSON.parse(raw));
     } catch {
       return defaultState();
     }
@@ -1302,13 +1488,21 @@
       showToast('本地儲存空間已滿，建議匯出備份');
     }
     if (!skipCloud && cloud.autoSync && currentUser) {
-      scheduleCloudPush();
+      if (syncStatus === 'conflict') {
+        pendingCloudPush = true;
+      } else {
+        scheduleCloudPush();
+      }
     }
     renderAll();
   }
 
   function saveCloud() {
-    localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud));
+    try {
+      localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud));
+    } catch {
+      // Ignore storage quota or private-mode errors for sync metadata
+    }
     updateCloudPill();
   }
 
@@ -1595,6 +1789,9 @@
     if (syncStatus === 'syncing') {
       pill.classList.add('syncing');
       txt.textContent = '同步中...';
+    } else if (syncStatus === 'conflict') {
+      pill.classList.add('conflict');
+      txt.textContent = '待處理同步';
     } else if (syncStatus === 'synced') {
       pill.classList.add('synced');
       txt.textContent = '已同步';
@@ -1656,8 +1853,8 @@
       : `已包含所有療程購買、VIP 實付及額外加購金額`;
 
     const curControls = t.availableCurrencies.length > 1
-      ? `<div style="display:flex;gap:5px;">${t.availableCurrencies.map(c => `<button type="button" class="currency-toggle" style="${c === dc ? 'background:rgba(255,255,255,0.32);border-color:rgba(255,255,255,0.6);' : 'opacity:0.75;'}" onclick="setDisplayCurrency('${c}')">${c}</button>`).join('')}</div>`
-      : `<button type="button" class="currency-toggle" onclick="toggleDisplayCurrency()">${dc}</button>`;
+      ? `<div style="display:flex;gap:5px;">${t.availableCurrencies.map(c => `<button type="button" class="currency-toggle" style="${c === dc ? 'background:rgba(255,255,255,0.32);border-color:rgba(255,255,255,0.6);' : 'opacity:0.75;'}" data-action="set-currency" data-value="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
+      : `<button type="button" class="currency-toggle" onclick="toggleDisplayCurrency()">${esc(dc)}</button>`;
 
     let html = `
       <div class="hero-card">
@@ -1721,7 +1918,7 @@
       <div class="card">
         <div class="section-head" style="margin-top:0;margin-bottom:12px;">
           <h2 class="section-title">花費結構分析</h2>
-          <span style="font-size:12px;color:var(--text-light);">${dc}</span>
+          <span style="font-size:12px;color:var(--text-light);">${esc(dc)}</span>
         </div>
         <div class="breakdown-grid">
           <div class="donut-wrap">
@@ -1765,8 +1962,9 @@
       </div>
     `;
 
-    // Quick Action Plans
+    // Quick Action Plans (exclude trial plans)
     const activePlans = state.plans
+      .filter(p => p.mode !== 'trial')
       .map(p => ({ p, m: computePlanMetrics(p) }))
       .filter(({ m }) => !m.isDone)
       .sort((a, b) => (a.m.dLeft ?? 9999) - (b.m.dLeft ?? 9999))
@@ -1790,7 +1988,7 @@
                     : `餘額 ${fmtMoney(m.remainingBalance, p.currency)}`}
                 </div>
               </div>
-              <button type="button" class="btn btn-sm ${p.mode === 'session' ? 'btn-soft' : 'btn-soft-vip'}" onclick="${p.mode === 'session' ? `openSessionUseModal('${p.id}')` : `openVipSpendModal('${p.id}')`}">
+              <button type="button" class="btn btn-sm ${p.mode === 'session' ? 'btn-soft' : 'btn-soft-vip'}" data-action="${p.mode === 'session' ? 'session-use' : 'vip-spend'}" data-id="${esc(p.id)}">
                 ${p.mode === 'session' ? '核銷' : '扣款'}
               </button>
             </div>
@@ -1849,7 +2047,7 @@
         ${state.salons.length > 0 ? `
           <select class="inline-select" onchange="setSalonFilter('${mode}', this.value)" aria-label="篩選店家">
             <option value="all" ${filters[salonKey] === 'all' ? 'selected' : ''}>全部美容院</option>
-            ${state.salons.map(s => `<option value="${s.id}" ${filters[salonKey] === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+            ${state.salons.map(s => `<option value="${esc(s.id)}" ${filters[salonKey] === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
           </select>
         ` : ''}
       </div>
@@ -1963,9 +2161,9 @@
             </div>
           </div>
           <div class="plan-actions">
-            <button type="button" class="btn btn-primary" onclick="openSessionUseModal('${p.id}')">記錄使用</button>
-            <button type="button" class="btn btn-soft" onclick="openTopupModal('${p.id}')">加次／續購</button>
-            <button type="button" class="btn btn-outline" onclick="openPlanDetailModal('${p.id}')">詳情</button>
+            <button type="button" class="btn btn-primary" data-action="session-use" data-id="${esc(p.id)}">記錄使用</button>
+            <button type="button" class="btn btn-soft" data-action="topup" data-id="${esc(p.id)}">加次／續購</button>
+            <button type="button" class="btn btn-outline" data-action="plan-detail" data-id="${esc(p.id)}">詳情</button>
           </div>
         </article>
       `).join('');
@@ -2031,9 +2229,9 @@
             </div>
           </div>
           <div class="plan-actions">
-            <button type="button" class="btn btn-vip" onclick="openVipSpendModal('${p.id}')">扣款消費</button>
-            <button type="button" class="btn btn-soft-vip" onclick="openTopupModal('${p.id}')">增值</button>
-            <button type="button" class="btn btn-outline" onclick="openPlanDetailModal('${p.id}')">詳情</button>
+            <button type="button" class="btn btn-vip" data-action="vip-spend" data-id="${esc(p.id)}">扣款消費</button>
+            <button type="button" class="btn btn-soft-vip" data-action="topup" data-id="${esc(p.id)}">增值</button>
+            <button type="button" class="btn btn-outline" data-action="plan-detail" data-id="${esc(p.id)}">詳情</button>
           </div>
         </article>
       `).join('');
@@ -2076,7 +2274,7 @@
         ${state.salons.length > 0 ? `
           <select class="inline-select" onchange="setTrialSalon(this.value)" aria-label="篩選店家">
             <option value="all" ${salonVal === 'all' ? 'selected' : ''}>全部美容院</option>
-            ${state.salons.map(s => `<option value="${s.id}" ${salonVal === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+            ${state.salons.map(s => `<option value="${esc(s.id)}" ${salonVal === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
           </select>
         ` : ''}
       </div>
@@ -2118,9 +2316,9 @@
               </div>
             ` : ''}
             <div class="plan-actions">
-              <button type="button" class="btn ${done ? 'btn-soft-trial' : 'btn-trial'}" onclick="toggleTrialDone('${p.id}')">${done ? '設為待體驗' : '標記已完成'}</button>
-              <button type="button" class="btn btn-outline" onclick="openPlanModal('${p.id}')">編輯</button>
-              <button type="button" class="btn btn-danger" onclick="deletePlan('${p.id}')">刪除</button>
+              <button type="button" class="btn ${done ? 'btn-soft-trial' : 'btn-trial'}" data-action="toggle-trial" data-id="${esc(p.id)}">${done ? '設為待體驗' : '標記已完成'}</button>
+              <button type="button" class="btn btn-outline" data-action="edit-plan" data-id="${esc(p.id)}">編輯</button>
+              <button type="button" class="btn btn-danger" data-action="delete-plan" data-id="${esc(p.id)}">刪除</button>
             </div>
           </article>
         `;
@@ -2198,8 +2396,8 @@
           <div class="tx-date">${esc(dateDisplay)}</div>
           ${showActions ? `
             <div class="tx-actions">
-              ${tx.type === 'trade_out' ? '' : `<button type="button" onclick="editTx('${tx.id}')">編輯</button>`}
-              <button type="button" class="del" onclick="deleteTx('${tx.id}')">刪除</button>
+              ${tx.type === 'trade_out' ? '' : `<button type="button" data-action="edit-tx" data-id="${esc(tx.id)}">編輯</button>`}
+              <button type="button" class="del" data-action="delete-tx" data-id="${esc(tx.id)}">刪除</button>
             </div>
           ` : ''}
         </div>
@@ -2207,11 +2405,8 @@
     `;
   }
 
-  function renderRecordsTab() {
-    const el = document.getElementById('tab-records');
-    const months = [...new Set(state.transactions.map(t => (t.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
-
-    const filtered = state.transactions
+  function getFilteredTransactions() {
+    return state.transactions
       .filter(tx => {
         if (filters.txType !== 'all' && tx.type !== filters.txType) return false;
         if (filters.txMonth !== 'all' && (tx.date || '').slice(0, 7) !== filters.txMonth) return false;
@@ -2230,6 +2425,24 @@
         return true;
       })
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+
+  function renderRecordsTxListOnly() {
+    const filtered = getFilteredTransactions();
+    const countEl = document.getElementById('recordsTxCount');
+    const listEl = document.getElementById('recordsTxList');
+    if (countEl) countEl.textContent = `全部消費與異動紀錄（${filtered.length}）`;
+    if (listEl) {
+      listEl.innerHTML = filtered.length === 0
+        ? `<div style="text-align:center;padding:22px 8px;color:var(--text-light);font-size:13.5px;">暫無符合條件的紀錄</div>`
+        : filtered.map(tx => renderTxItem(tx, true)).join('');
+    }
+  }
+
+  function renderRecordsTab() {
+    const el = document.getElementById('tab-records');
+    const months = [...new Set(state.transactions.map(t => (t.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+    const filtered = getFilteredTransactions();
 
     let html = `
       <div class="section-head" style="margin-top:0;">
@@ -2250,9 +2463,9 @@
       </div>
 
       <div class="section-head">
-        <h2 class="section-title">全部消費與異動紀錄（${filtered.length}）</h2>
+        <h2 class="section-title" id="recordsTxCount">全部消費與異動紀錄（${filtered.length}）</h2>
       </div>
-      <input type="search" class="search-input" placeholder="搜尋療程名稱、美容院、項目或備註..." value="${esc(filters.txSearch)}" oninput="setTxSearch(this.value)">
+      <input type="search" class="search-input" placeholder="搜尋療程名稱、美容院、項目或備註..." value="${esc(filters.txSearch)}" oncompositionstart="onTxSearchCompStart()" oncompositionend="onTxSearchCompEnd(this.value)" oninput="setTxSearch(this.value)">
       <div class="filter-bar">
         ${[
           ['all', '全部'],
@@ -2265,12 +2478,12 @@
         ${months.length > 0 ? `
           <select class="inline-select" onchange="setTxMonth(this.value)" aria-label="篩選月份">
             <option value="all" ${filters.txMonth === 'all' ? 'selected' : ''}>全部月份</option>
-            ${months.map(m => `<option value="${m}" ${filters.txMonth === m ? 'selected' : ''}>${m}</option>`).join('')}
+            ${months.map(m => `<option value="${esc(m)}" ${filters.txMonth === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
           </select>
         ` : ''}
       </div>
 
-      <div class="card" style="padding:8px 15px;">
+      <div class="card" id="recordsTxList" style="padding:8px 15px;">
         ${filtered.length === 0
           ? `<div style="text-align:center;padding:22px 8px;color:var(--text-light);font-size:13.5px;">暫無符合條件的紀錄</div>`
           : filtered.map(tx => renderTxItem(tx, true)).join('')}
@@ -2307,15 +2520,16 @@
     el.innerHTML = html;
   }
 
-  window.setTxSearch = function(val) {
+  window.onTxSearchCompStart = function() { isComposingSearch = true; };
+  window.onTxSearchCompEnd = function(val) {
+    isComposingSearch = false;
     filters.txSearch = val;
-    renderRecordsTab();
-    const input = document.querySelector('#tab-records .search-input');
-    if (input) {
-      input.focus();
-      const len = input.value.length;
-      input.setSelectionRange(len, len);
-    }
+    renderRecordsTxListOnly();
+  };
+  window.setTxSearch = function(val) {
+    if (isComposingSearch) return;
+    filters.txSearch = val;
+    renderRecordsTxListOnly();
   };
   window.setTxType = function(val) { filters.txType = val; renderRecordsTab(); };
   window.setTxMonth = function(val) { filters.txMonth = val; renderRecordsTab(); };
@@ -2499,6 +2713,7 @@
     const wrap = document.getElementById('pf_tradein_wrap');
     if (!sel || !wrap) return;
     const candidates = state.plans
+      .filter(p => p.mode !== 'trial')
       .map(p => ({ p, m: computePlanMetrics(p) }))
       .filter(({ m }) => !m.isDone);
     if (candidates.length === 0) {
@@ -2510,7 +2725,7 @@
       const rem = p.mode === 'session'
         ? `剩 ${fmtNum(m.remainingSessions)} 次 · 約 ${fmtMoney(m.remainingValue, p.currency)}`
         : `餘額 ${fmtMoney(m.remainingBalance, p.currency)}`;
-      return `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)}（${esc(rem)}）</option>`;
+      return `<option value="${esc(p.id)}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)}（${esc(rem)}）</option>`;
     }).join('');
     if (selectedId) onTradeInPlanChange();
   }
@@ -2601,6 +2816,19 @@
     const useTradeIn = mode !== 'trial' && Boolean(document.getElementById('pf_use_tradein')?.checked);
     const tradeInAmt = useTradeIn ? Math.max(0, num(document.getElementById('pf_tradein_amt')?.value)) : 0;
 
+    const hintEl = document.getElementById('pf_tradein_hint');
+    if (hintEl) {
+      const oldId = document.getElementById('pf_tradein_plan')?.value;
+      const oldPlan = useTradeIn && oldId ? state.plans.find(x => x.id === oldId) : null;
+      if (oldPlan && oldPlan.currency !== cur) {
+        hintEl.style.color = 'var(--danger)';
+        hintEl.textContent = `注意：舊方案幣別為 ${oldPlan.currency}，與目前所選新方案幣別（${cur}）不同，請確認實際折抵金額已換算為 ${cur}。`;
+      } else {
+        hintEl.style.color = '';
+        hintEl.textContent = '折抵後將自動於舊方案記錄「折抵轉出」，新方案只計實付新現金。';
+      }
+    }
+
     if (mode === 'session') {
       const s = num(document.getElementById('pf_sessions')?.value);
       const p = num(document.getElementById('pf_session_paid')?.value);
@@ -2667,6 +2895,11 @@
       const tradeInAmt = oldPlan ? Math.max(0, num(f.get('tradeInAmount'), 0)) : 0;
 
       if (oldPlan && (tradeInQty > 0 || tradeInAmt > 0)) {
+        if (oldPlan.currency !== data.currency) {
+          if (!confirm(`舊方案幣別為 ${oldPlan.currency}，新方案幣別為 ${data.currency}。確定要以 ${fmtMoney(tradeInAmt, data.currency)} 折抵嗎？`)) {
+            return;
+          }
+        }
         data.tradeInAmount = tradeInAmt;
         data.tradeInFromPlanId = oldPlan.id;
         data.tradeInFromPlanName = oldPlan.name;
@@ -2729,7 +2962,7 @@
     const initAmt = m.avgUnitCost > 0 ? Math.round(num(initSessions) * m.avgUnitCost * 100) / 100 : '';
 
     const html = `
-      <form onsubmit="submitSessionUse(event, '${p.id}', '${tx ? tx.id : ''}')">
+      <form onsubmit="submitSessionUse(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}')">
         <div class="calc-preview">
           <span>${esc(p.name)}</span>
           <span>現剩：<strong>${fmtNum(m.remainingSessions)} / ${fmtNum(m.totalSessions)} 次</strong></span>
@@ -2750,13 +2983,13 @@
         </div>
         ${m.avgUnitCost > 0 ? `
           <div class="form-group" style="background:#F6F8F6;border:1px dashed var(--border);border-radius:10px;padding:9px 11px;">
-            <label class="form-label" style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">對應已用金額（平均單次 ${fmtMoney(m.avgUnitCost, p.currency)}，改次數或改金額均可雙向換算）</label>
+            <label class="form-label" style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">對應已用金額（平均單次 ${esc(fmtMoney(m.avgUnitCost, p.currency))}，改次數或改金額均可雙向換算）</label>
             <input type="number" step="0.01" min="0" class="form-control" id="su_amount_helper" value="${esc(initAmt)}" placeholder="輸入已知已用金額，自動換算次數" oninput="calcSessionsFromAmount(${m.avgUnitCost})">
           </div>
         ` : ''}
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">額外加購金額 <span class="opt">(${p.currency})</span></label>
+            <label class="form-label">額外加購金額 <span class="opt">(${esc(p.currency)})</span></label>
             <input type="number" step="0.01" min="0" class="form-control" name="extraCost" placeholder="0" value="${esc(tx?.extraCost || '')}">
           </div>
           <div class="form-group">
@@ -2816,10 +3049,10 @@
     const discount = num(p.defaultDiscount, 10) || 10;
 
     const html = `
-      <form onsubmit="submitVipSpend(event, '${p.id}', '${tx ? tx.id : ''}', ${m.remainingBalance + (tx ? num(tx.amount) : 0)})">
+      <form onsubmit="submitVipSpend(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}', ${m.remainingBalance + (tx ? num(tx.amount) : 0)})">
         <div class="calc-preview vip">
           <span>${esc(p.name)}</span>
-          <span>可用餘額：<strong>${fmtMoney(m.remainingBalance + (tx ? num(tx.amount) : 0), p.currency)}</strong></span>
+          <span>可用餘額：<strong>${esc(fmtMoney(m.remainingBalance + (tx ? num(tx.amount) : 0), p.currency))}</strong></span>
         </div>
 
         <div class="form-row">
@@ -2844,7 +3077,7 @@
 
         <div class="form-row" id="vs_orig_row" style="display:none;">
           <div class="form-group">
-            <label class="form-label">項目原價 (${p.currency})</label>
+            <label class="form-label">項目原價 (${esc(p.currency)})</label>
             <input type="number" step="0.01" min="0" class="form-control" id="vs_orig_price" placeholder="0" oninput="calcVipFromOrig(${discount})">
           </div>
           <div class="form-group">
@@ -2855,8 +3088,8 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">從 VIP 實扣金額 * (${p.currency})</label>
-            <input type="number" step="0.01" min="0" class="form-control" name="amount" id="vs_amount" required value="${esc(tx?.amount ?? '')}" oninput="updateVipSpendPreview(${m.remainingBalance + (tx ? num(tx.amount) : 0)}, '${p.currency}')">
+            <label class="form-label">從 VIP 實扣金額 * (${esc(p.currency)})</label>
+            <input type="number" step="0.01" min="0" class="form-control" name="amount" id="vs_amount" required value="${esc(tx?.amount ?? '')}" oninput="updateVipSpendPreview(${m.remainingBalance + (tx ? num(tx.amount) : 0)}, '${esc(p.currency)}')">
           </div>
           <div class="form-group">
             <label class="form-label">另付差額 <span class="opt">(現金／卡)</span></label>
@@ -2910,10 +3143,10 @@
     const after = avail - amt;
     if (after < -0.01) {
       prev.className = 'calc-preview warn';
-      prev.innerHTML = `<span>超過餘額 <strong>${fmtMoney(Math.abs(after), cur)}</strong>，建議改填實扣 ${fmtShortNum(avail)} 並把差額填入「另付差額」</span>`;
+      prev.innerHTML = `<span>超過餘額 <strong>${esc(fmtMoney(Math.abs(after), cur))}</strong>，建議改填實扣 ${fmtShortNum(avail)} 並把差額填入「另付差額」</span>`;
     } else {
       prev.className = 'calc-preview vip';
-      prev.innerHTML = `<span>扣款後預計餘額：</span><strong>${fmtMoney(Math.max(0, after), cur)}</strong>`;
+      prev.innerHTML = `<span>扣款後預計餘額：</span><strong>${esc(fmtMoney(Math.max(0, after), cur))}</strong>`;
     }
   };
 
@@ -2955,7 +3188,7 @@
 
     if (p.mode === 'session') {
       const html = `
-        <form onsubmit="submitSessionTopup(event, '${p.id}', '${tx ? tx.id : ''}')">
+        <form onsubmit="submitSessionTopup(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}')">
           <div class="calc-preview"><span>${esc(p.name)}</span><span>增加次數或續購</span></div>
           <div class="form-row">
             <div class="form-group">
@@ -2968,7 +3201,7 @@
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label">本次實付金額 (${p.currency}) <span class="opt">(贈送填 0)</span></label>
+            <label class="form-label">本次實付金額 (${esc(p.currency)}) <span class="opt">(贈送填 0)</span></label>
             <input type="number" step="0.01" min="0" class="form-control" name="amount" value="${esc(tx?.amount ?? 0)}">
           </div>
           <div class="form-group">
@@ -2981,7 +3214,7 @@
       openModal(tx ? '編輯加次紀錄' : '療程加次／續購', html);
     } else {
       const html = `
-        <form onsubmit="submitVipTopup(event, '${p.id}', '${tx ? tx.id : ''}')">
+        <form onsubmit="submitVipTopup(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}')">
           <div class="calc-preview vip"><span>${esc(p.name)}</span><span>VIP 增值</span></div>
           <div class="form-group">
             <label class="form-label">日期 *</label>
@@ -2989,11 +3222,11 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">增值實付本金 * (${p.currency})</label>
+              <label class="form-label">增值實付本金 * (${esc(p.currency)})</label>
               <input type="number" step="0.01" min="0" class="form-control" name="paidAmount" required value="${esc(tx?.paidAmount ?? '')}">
             </div>
             <div class="form-group">
-              <label class="form-label">額外贈送金額 (${p.currency})</label>
+              <label class="form-label">額外贈送金額 (${esc(p.currency)})</label>
               <input type="number" step="0.01" min="0" class="form-control" name="bonusAmount" value="${esc(tx?.bonusAmount ?? 0)}">
             </div>
           </div>
@@ -3067,27 +3300,27 @@
 
     const summaryHtml = p.mode === 'session' ? `
       <div class="plan-meta-grid" style="margin-bottom:12px;">
-        <div><div class="meta-label">購買總投入</div><div class="meta-val">${fmtMoney(m.planPaid, p.currency)}</div></div>
-        <div><div class="meta-label">額外加購</div><div class="meta-val">${fmtMoney(m.extraCost, p.currency)}</div></div>
-        <div><div class="meta-label">已消耗價值</div><div class="meta-val">${fmtMoney(m.consumedValue, p.currency)}</div></div>
+        <div><div class="meta-label">購買總投入</div><div class="meta-val">${esc(fmtMoney(m.planPaid, p.currency))}</div></div>
+        <div><div class="meta-label">額外加購</div><div class="meta-val">${esc(fmtMoney(m.extraCost, p.currency))}</div></div>
+        <div><div class="meta-label">已消耗價值</div><div class="meta-val">${esc(fmtMoney(m.consumedValue, p.currency))}</div></div>
         <div><div class="meta-label">剩餘次數</div><div class="meta-val">${fmtNum(m.remainingSessions)}/${fmtNum(m.totalSessions)} 次</div></div>
-        <div><div class="meta-label">平均單次</div><div class="meta-val">${fmtMoney(m.avgUnitCost, p.currency)}</div></div>
+        <div><div class="meta-label">平均單次</div><div class="meta-val">${esc(fmtMoney(m.avgUnitCost, p.currency))}</div></div>
         <div><div class="meta-label">購買日期</div><div class="meta-val">${esc(p.purchaseDate || '-')}</div></div>
       </div>
     ` : `
       <div class="plan-meta-grid" style="margin-bottom:12px;">
-        <div><div class="meta-label">實付總本金</div><div class="meta-val">${fmtMoney(m.totalPaid, p.currency)}</div></div>
-        <div><div class="meta-label">贈送總額</div><div class="meta-val">${fmtMoney(m.totalBonus, p.currency)}</div></div>
+        <div><div class="meta-label">實付總本金</div><div class="meta-val">${esc(fmtMoney(m.totalPaid, p.currency))}</div></div>
+        <div><div class="meta-label">贈送總額</div><div class="meta-val">${esc(fmtMoney(m.totalBonus, p.currency))}</div></div>
         <div><div class="meta-label">實際折數</div><div class="meta-val">${m.effectiveDiscount.toFixed(2).replace(/\.00$/, '')} 折</div></div>
-        <div><div class="meta-label">現餘面額</div><div class="meta-val">${fmtMoney(m.remainingBalance, p.currency)}</div></div>
-        <div><div class="meta-label">已扣款</div><div class="meta-val">${fmtMoney(m.deducted, p.currency)}</div></div>
-        <div><div class="meta-label">另付差額</div><div class="meta-val">${fmtMoney(m.extraCost, p.currency)}</div></div>
+        <div><div class="meta-label">現餘面額</div><div class="meta-val">${esc(fmtMoney(m.remainingBalance, p.currency))}</div></div>
+        <div><div class="meta-label">已扣款</div><div class="meta-val">${esc(fmtMoney(m.deducted, p.currency))}</div></div>
+        <div><div class="meta-label">另付差額</div><div class="meta-val">${esc(fmtMoney(m.extraCost, p.currency))}</div></div>
       </div>
     `;
 
-    const tradeInInfo = m.tradeInAmount > 0 ? `<div class="guide-box" style="margin-bottom:12px;"><strong>舊方案折抵來源：</strong>${esc(p.tradeInFromPlanName || '舊方案')}（折抵 ${fmtMoney(m.tradeInAmount, p.currency)}，不重複計入累計總花費）</div>` : '';
+    const tradeInInfo = m.tradeInAmount > 0 ? `<div class="guide-box" style="margin-bottom:12px;"><strong>舊方案折抵來源：</strong>${esc(p.tradeInFromPlanName || '舊方案')}（折抵 ${esc(fmtMoney(m.tradeInAmount, p.currency))}，不重複計入累計總花費）</div>` : '';
     const tradeOutBtn = !m.isDone
-      ? `<button type="button" class="btn ${p.mode === 'vip' ? 'btn-soft-vip' : 'btn-soft'} btn-block" style="margin-bottom:10px;" onclick="openPlanModal(null, '${p.mode}', '${p.id}')">以此方案抵扣升級新方案</button>`
+      ? `<button type="button" class="btn ${p.mode === 'vip' ? 'btn-soft-vip' : 'btn-soft'} btn-block" style="margin-bottom:10px;" data-action="trade-out" data-mode="${esc(p.mode)}" data-id="${esc(p.id)}">以此方案抵扣升級新方案</button>`
       : '';
 
     const html = `
@@ -3102,8 +3335,8 @@
       ${p.note ? `<div class="guide-box" style="margin-bottom:12px;"><strong>備註：</strong>${esc(p.note)}</div>` : ''}
       ${tradeOutBtn}
       <div class="btn-grid-2" style="margin-top:0;margin-bottom:14px;">
-        <button type="button" class="btn btn-outline" onclick="openPlanModal('${p.id}')">編輯 Plan</button>
-        <button type="button" class="btn btn-danger" onclick="deletePlan('${p.id}')">刪除 Plan</button>
+        <button type="button" class="btn btn-outline" data-action="edit-plan" data-id="${esc(p.id)}">編輯 Plan</button>
+        <button type="button" class="btn btn-danger" data-action="delete-plan" data-id="${esc(p.id)}">刪除 Plan</button>
       </div>
       <div class="section-title" style="margin-bottom:8px;">歷史明細（${txs.length}）</div>
       ${txs.length === 0
@@ -3122,7 +3355,22 @@
   };
 
   window.deleteTx = function(txId) {
-    if (!confirm('確定刪除此筆紀錄？刪除後會自動回補對應次數或餘額。')) return;
+    const tx = state.transactions.find(t => t.id === txId);
+    if (!tx) return;
+    if (tx.type === 'trade_out') {
+      const targetPlan = tx.targetPlanId ? state.plans.find(p => p.id === tx.targetPlanId) : null;
+      const msg = targetPlan
+        ? `此為舊方案折抵轉出紀錄。刪除後將回補舊方案餘額／次數，並同步清除新方案「${targetPlan.name}」的折抵金額。確定刪除？`
+        : '此為舊方案折抵轉出紀錄。刪除後將回補舊方案餘額／次數，確定刪除？';
+      if (!confirm(msg)) return;
+      if (targetPlan) {
+        targetPlan.tradeInAmount = 0;
+        delete targetPlan.tradeInFromPlanId;
+        delete targetPlan.tradeInFromPlanName;
+      }
+    } else {
+      if (!confirm('確定刪除此筆紀錄？刪除後會自動回補對應次數或餘額。')) return;
+    }
     state.transactions = state.transactions.filter(t => t.id !== txId);
     saveState();
     showToast('已刪除並回補數額');
@@ -3132,12 +3380,16 @@
   window.deletePlan = function(planId) {
     const p = state.plans.find(x => x.id === planId);
     if (!p) return;
-    if (!confirm(`確定刪除「${p.name}」以及其所有相關紀錄？此操作無法復原。`)) return;
+    const linkedTradeOut = state.transactions.filter(t => t.type === 'trade_out' && t.targetPlanId === planId);
+    const msg = linkedTradeOut.length > 0
+      ? `確定刪除「${p.name}」及其相關紀錄？此方案包含舊方案折抵，刪除後將一併移除舊方案的折抵轉出紀錄並回補其餘額／次數。`
+      : `確定刪除「${p.name}」以及其所有相關紀錄？此操作無法復原。`;
+    if (!confirm(msg)) return;
     state.plans = state.plans.filter(x => x.id !== planId);
-    state.transactions = state.transactions.filter(t => t.planId !== planId);
+    state.transactions = state.transactions.filter(t => t.planId !== planId && !(t.type === 'trade_out' && t.targetPlanId === planId));
     closeModal();
     saveState();
-    showToast('已刪除 Plan');
+    showToast(linkedTradeOut.length > 0 ? '已刪除 Plan 並回補舊方案折抵' : '已刪除 Plan');
   };
 
   /* 6. Cloud Sync Modal (Google Sign-In + Firebase Firestore v10.14.1) */
@@ -3168,6 +3420,29 @@
     } catch { return ''; }
   }
 
+  function parseTs(iso) {
+    if (!iso) return 0;
+    const t = Date.parse(iso);
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  function applyRemoteState(cleanRemote) {
+    state = cleanRemote;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      showToast('本地儲存空間已滿，建議匯出備份');
+    }
+    cloud.lastSyncedAt = new Date().toISOString();
+    cloud.lastSyncedUpdatedAt = state.updatedAt || '';
+    if (currentUser) cloud.lastUid = currentUser.uid;
+    pendingCloudPush = false;
+    cloudConflictData = null;
+    syncStatus = 'synced';
+    saveCloud();
+    renderAll();
+  }
+
   async function loadFirebaseSdk() {
     if (sdkModules) return sdkModules;
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
@@ -3178,6 +3453,74 @@
     ]);
     sdkModules = { appMod, authMod, fsMod };
     return sdkModules;
+  }
+
+  async function checkCloudOnLogin(user) {
+    if (!user || cloudCheckedForUid === user.uid) return;
+    cloudCheckedForUid = user.uid;
+    const ref = getUserDocRef();
+    if (!ref) return;
+
+    const hasLocalData = state.plans.length > 0 || state.transactions.length > 0;
+    const isAccountSwitch = Boolean(cloud.lastUid && cloud.lastUid !== user.uid && hasLocalData);
+
+    try {
+      const snap = await sdkModules.fsMod.getDoc(ref);
+      const remote = snap.exists() ? sanitizeState(snap.data()) : null;
+
+      if (isAccountSwitch) {
+        syncStatus = 'conflict';
+        cloudConflictData = { reason: 'account_switch', remote };
+        updateCloudPill();
+        showToast('偵測到切換不同帳號，已暫停自動同步，請點右上角確認');
+        return;
+      }
+
+      if (!remote) {
+        cloud.lastUid = user.uid;
+        syncStatus = 'idle';
+        saveCloud();
+        if (pendingCloudPush && cloud.autoSync) {
+          pushToCloud(true);
+        }
+        return;
+      }
+
+      const remoteTs = parseTs(remote.updatedAt);
+      const localTs = parseTs(state.updatedAt);
+      const lastSyncedTs = parseTs(cloud.lastSyncedUpdatedAt);
+
+      if (!hasLocalData && remote.plans.length > 0) {
+        applyRemoteState(remote);
+        showToast('已自動從雲端載入你的紀錄');
+        return;
+      }
+
+      const remoteNewerThanLocal = remoteTs > localTs + 2000;
+      const remoteChangedSinceSync = lastSyncedTs > 0 && remoteTs > lastSyncedTs + 2000;
+
+      if (remoteNewerThanLocal || remoteChangedSinceSync) {
+        syncStatus = 'conflict';
+        cloudConflictData = { reason: 'remote_newer', remote };
+        updateCloudPill();
+        showToast('偵測到雲端有較新版本，請點右上角「待處理同步」確認');
+        return;
+      }
+
+      cloud.lastUid = user.uid;
+      cloud.lastSyncedUpdatedAt = remote.updatedAt || cloud.lastSyncedUpdatedAt;
+      syncStatus = 'synced';
+      saveCloud();
+
+      if (pendingCloudPush && cloud.autoSync) {
+        pushToCloud(true);
+      }
+    } catch (err) {
+      cloudCheckedForUid = '';
+      console.error('[CloudSync] checkCloudOnLogin failed:', err);
+      syncStatus = 'error';
+      updateCloudPill();
+    }
   }
 
   async function ensureFirebase() {
@@ -3198,11 +3541,16 @@
             currentUser = user || null;
             if (currentUser) {
               syncStatus = cloud.lastSyncedAt ? 'synced' : 'idle';
+              updateCloudPill();
+              if (activeTab === 'records') renderRecordsTab();
+              checkCloudOnLogin(currentUser);
             } else {
+              cloudCheckedForUid = '';
+              cloudConflictData = null;
               syncStatus = 'local';
+              updateCloudPill();
+              if (activeTab === 'records') renderRecordsTab();
             }
-            updateCloudPill();
-            if (activeTab === 'records') renderRecordsTab();
           });
         }
         return true;
@@ -3250,7 +3598,7 @@
           showToast(`登入失敗：${err2?.message || err2}`);
         }
       } else if (code !== 'auth/popup-closed-by-user') {
-        showToast(`登入失敗：${code === 'auth/unauthorized-domain' ? '請於 Firebase Authorized Domains 加入此網域' : (err?.message || code)}`);
+        showToast(`登入失敗：${code === 'auth/unauthorized-domain' ? '此網域尚未加入登入白名單' : (err?.message || code)}`);
       }
     }
   };
@@ -3259,10 +3607,26 @@
     if (!firebaseAuth || !sdkModules) return;
     try {
       await sdkModules.authMod.signOut(firebaseAuth);
+      clearTimeout(syncTimer);
       currentUser = null;
+      cloudCheckedForUid = '';
+      cloudConflictData = null;
+      pendingCloudPush = false;
       syncStatus = 'local';
-      updateCloudPill();
-      showToast('已登出 Google 帳號');
+
+      const hasLocalData = state.plans.length > 0 || state.transactions.length > 0;
+      if (hasLocalData && confirm('已登出 Google 帳號。是否同時清除此裝置上的本機資料？（共用裝置建議清除以保護隱私）')) {
+        state = { ...defaultState(), settings: { ...state.settings } };
+        cloud.lastUid = '';
+        cloud.lastSyncedAt = '';
+        cloud.lastSyncedUpdatedAt = '';
+        saveCloud();
+        saveState(true);
+        showToast('已登出並清除本機資料');
+      } else {
+        updateCloudPill();
+        showToast('已登出 Google 帳號');
+      }
       openCloudModal();
     } catch (err) {
       showToast(`登出失敗：${err?.message || err}`);
@@ -3280,7 +3644,14 @@
     syncTimer = setTimeout(() => { pushToCloud(true); }, 1500);
   }
 
-  async function pushToCloud(silent = false) {
+  async function pushToCloud(silent = false, forceOverwrite = false) {
+    if (!navigator.onLine) {
+      pendingCloudPush = true;
+      syncStatus = 'error';
+      updateCloudPill();
+      if (!silent) showToast('目前處於離線狀態，恢復連線後將自動補傳');
+      return;
+    }
     const ready = await ensureFirebase();
     if (!ready || !currentUser) {
       if (!silent) showToast('請先登入 Google 帳號');
@@ -3291,22 +3662,60 @@
     syncStatus = 'syncing';
     updateCloudPill();
     try {
+      if (!forceOverwrite) {
+        const snap = await sdkModules.fsMod.getDoc(ref);
+        if (snap.exists()) {
+          const remote = sanitizeState(snap.data());
+          const remoteTs = parseTs(remote.updatedAt);
+          const localTs = parseTs(state.updatedAt);
+          const lastSyncedTs = parseTs(cloud.lastSyncedUpdatedAt);
+          const conflict = (lastSyncedTs > 0 && remoteTs > lastSyncedTs + 2000)
+            || (lastSyncedTs === 0 && remoteTs > localTs + 2000);
+          if (conflict) {
+            cloudConflictData = { reason: 'remote_newer', remote };
+            if (silent) {
+              syncStatus = 'conflict';
+              pendingCloudPush = true;
+              updateCloudPill();
+              showToast('雲端有其他裝置的較新更新，已暫停自動覆蓋，請點右上角處理');
+              return;
+            }
+            const ok = confirm(`雲端資料較目前裝置更新（雲端更新於 ${formatTime(remote.updatedAt) || '較近期'}，共 ${remote.plans.length} 個 Plan）。確定仍要以本機資料覆蓋雲端？`);
+            if (!ok) {
+              syncStatus = 'conflict';
+              updateCloudPill();
+              return;
+            }
+          }
+        }
+      }
+
+      const nowIso = state.updatedAt || new Date().toISOString();
+      state.updatedAt = nowIso;
       await sdkModules.fsMod.setDoc(ref, {
         ...state,
-        updatedAt: state.updatedAt || new Date().toISOString(),
+        updatedAt: nowIso,
         syncedBy: currentUser.email || currentUser.uid
       });
       cloud.lastSyncedAt = new Date().toISOString();
+      cloud.lastSyncedUpdatedAt = nowIso;
+      cloud.lastUid = currentUser.uid;
+      pendingCloudPush = false;
+      cloudConflictData = null;
       syncStatus = 'synced';
       saveCloud();
       if (activeTab === 'records') renderRecordsTab();
-      if (!silent) showToast('已成功上傳至 Google 雲端');
+      if (!silent) {
+        closeModal();
+        showToast('已成功上傳至 Google 雲端');
+      }
     } catch (err) {
+      pendingCloudPush = true;
       syncStatus = 'error';
       updateCloudPill();
       if (!silent) {
         const msg = err?.code === 'permission-denied'
-          ? '權限不足，請確認 Firestore Rules 已允許 beautyData'
+          ? '雲端權限設定異常，請聯絡管理員檢查資料庫規則'
           : (err?.message || err);
         showToast(`雲端上傳失敗：${msg}`);
       }
@@ -3314,7 +3723,11 @@
   }
   window.pushToCloud = pushToCloud;
 
-  async function pullFromCloud() {
+  async function pullFromCloud(skipConfirm = false) {
+    if (!navigator.onLine) {
+      showToast('目前處於離線狀態，無法讀取雲端資料');
+      return;
+    }
     const ready = await ensureFirebase();
     if (!ready || !currentUser) {
       showToast('請先登入 Google 帳號');
@@ -3332,37 +3745,27 @@
         updateCloudPill();
         return;
       }
-      const data = snap.data();
-      if (!data || !Array.isArray(data.plans)) {
+      const rawData = snap.data();
+      if (!rawData || !Array.isArray(rawData.plans)) {
         showToast('雲端資料格式不符');
         syncStatus = 'idle';
         updateCloudPill();
         return;
       }
-      if (!confirm(`確定由雲端下載並覆蓋目前裝置資料？（雲端共有 ${data.plans.length} 個 Plan，${(data.transactions || []).length} 筆紀錄）`)) {
-        syncStatus = 'idle';
+      const cleanRemote = sanitizeState(rawData);
+      if (!skipConfirm && !confirm(`確定由雲端下載並覆蓋目前裝置資料？（雲端共有 ${cleanRemote.plans.length} 個 Plan，${cleanRemote.transactions.length} 筆紀錄）`)) {
+        syncStatus = cloudConflictData ? 'conflict' : 'idle';
         updateCloudPill();
         return;
       }
-      state = {
-        ...defaultState(),
-        ...data,
-        settings: { ...defaultState().settings, ...(data.settings || {}) },
-        salons: Array.isArray(data.salons) ? data.salons : [],
-        plans: Array.isArray(data.plans) ? data.plans : [],
-        transactions: Array.isArray(data.transactions) ? data.transactions : []
-      };
-      cloud.lastSyncedAt = new Date().toISOString();
-      syncStatus = 'synced';
-      saveCloud();
-      saveState(true);
+      applyRemoteState(cleanRemote);
       closeModal();
       showToast('已從 Google 雲端還原資料');
     } catch (err) {
       syncStatus = 'error';
       updateCloudPill();
       const msg = err?.code === 'permission-denied'
-        ? '權限不足，請確認 Firestore Rules 已允許 beautyData'
+        ? '雲端權限設定異常，請聯絡管理員檢查資料庫規則'
         : (err?.message || err);
       showToast(`雲端讀取失敗：${msg}`);
     }
@@ -3370,6 +3773,24 @@
   window.pullFromCloud = pullFromCloud;
 
   window.openCloudModal = function() {
+    const conflictBlock = (currentUser && syncStatus === 'conflict' && cloudConflictData) ? `
+      <div class="alert-box" style="margin-bottom:12px;">
+        <div class="alert-icon">⚠️</div>
+        <div class="alert-content">
+          <div class="alert-title">${cloudConflictData.reason === 'account_switch' ? '偵測到切換了不同 Google 帳號' : '偵測到雲端有較新版本'}</div>
+          <div style="font-size:12.5px;margin-bottom:8px;">
+            ${cloudConflictData.remote
+              ? `雲端共有 ${cloudConflictData.remote.plans.length} 個 Plan、${cloudConflictData.remote.transactions.length} 筆紀錄（更新於 ${esc(formatTime(cloudConflictData.remote.updatedAt) || '近期')}）；本機目前有 ${state.plans.length} 個 Plan。為避免資料覆蓋遺失，請選擇同步方向：`
+              : `此帳號雲端尚無資料，但本機目前留有 ${state.plans.length} 個 Plan。請確認是否要上傳本機資料，或先清空本機。`}
+          </div>
+          <div class="btn-grid-2" style="margin-top:0;">
+            ${cloudConflictData.remote ? `<button type="button" class="btn btn-sm btn-primary" onclick="pullFromCloud(true)">下載雲端版本</button>` : ''}
+            <button type="button" class="btn btn-sm btn-outline" onclick="pushToCloud(false, true)">以本機覆蓋雲端</button>
+          </div>
+        </div>
+      </div>
+    ` : '';
+
     const userBlock = currentUser ? `
       <div class="calc-preview" style="align-items:center;margin-bottom:12px;">
         <div style="min-width:0;flex:1;">
@@ -3379,6 +3800,7 @@
         </div>
         <button type="button" class="btn btn-sm btn-outline" onclick="signOutGoogle()">登出</button>
       </div>
+      ${conflictBlock}
       <div class="setting-row" style="margin-bottom:10px;">
         <div>
           <div class="setting-title">資料異動時自動同步</div>
@@ -3395,7 +3817,7 @@
       </div>
     ` : `
       <div class="guide-box">
-        已連接現有的 Firebase 專案（<code>my-travel-handbook-13c34</code>），資料將獨立儲存於 <code>users/{UID}/beautyData/main</code>，不會影響原本旅遊手帳的資料。
+        登入 Google 帳號即可跨裝置安全同步您的美容護理方案與消費紀錄。若不登入，所有資料僅保留於本機瀏覽器。
       </div>
       <button type="button" class="btn btn-primary btn-block" onclick="signInWithGoogle()">
         使用 Google 帳號登入並同步
@@ -3404,16 +3826,6 @@
 
     const html = `
       ${userBlock}
-      <details style="margin-top:12px;font-size:12px;color:var(--text-muted);">
-        <summary style="cursor:pointer;font-weight:600;padding:4px 0;">如遇「權限不足」如何處理？（Firestore 規則參考）</summary>
-        <div class="guide-box" style="margin-top:6px;margin-bottom:0;">
-          於 Firebase Console → Firestore Database → 規則，加入以下段落（與原本 <code>travelData</code> 並列）：
-          <pre style="margin:6px 0 0;padding:8px;background:#EBF1EC;border-radius:8px;overflow-x:auto;font-size:11px;line-height:1.45;color:var(--text);">match /users/{userId}/beautyData/{docId} {
-  allow read, write: if request.auth != null
-    && request.auth.uid == userId;
-}</pre>
-        </div>
-      </details>
       <div class="divider"></div>
       <div style="font-size:13px;font-weight:600;margin-bottom:8px;">離線備份（Google Drive / iCloud / 檔案）</div>
       <div class="btn-grid-2" style="margin-top:0;">
@@ -3458,23 +3870,22 @@
   window.handleImportFile = function(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      showToast('備份檔案過大（上限 5 MB）');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result));
-        if (!data || !Array.isArray(data.plans)) {
+        if (!data || typeof data !== 'object' || !Array.isArray(data.plans)) {
           showToast('檔案格式不正確');
           return;
         }
-        if (!confirm(`確定匯入並覆蓋現有資料？（共有 ${data.plans.length} 個 Plan，${(data.transactions || []).length} 筆紀錄）`)) return;
-        state = {
-          ...defaultState(),
-          ...data,
-          settings: { ...defaultState().settings, ...(data.settings || {}) },
-          salons: Array.isArray(data.salons) ? data.salons : [],
-          plans: Array.isArray(data.plans) ? data.plans : [],
-          transactions: Array.isArray(data.transactions) ? data.transactions : []
-        };
+        const cleaned = sanitizeState(data);
+        if (!confirm(`確定匯入並覆蓋現有資料？（有效資料共 ${cleaned.plans.length} 個 Plan，${cleaned.transactions.length} 筆紀錄）`)) return;
+        state = cleaned;
         saveState();
         closeModal();
         showToast('備份匯入成功');
@@ -3486,9 +3897,9 @@
     e.target.value = '';
   };
 
-  /* Demo Data & Clear */
+  /* Demo Data & Clear (never auto-overwrite cloud backup) */
   window.loadDemoData = function() {
-    if (state.plans.length > 0 && !confirm('載入示範資料會覆蓋現有資料，確定繼續？')) return;
+    if (state.plans.length > 0 && !confirm('載入示範資料會覆蓋本機現有資料，確定繼續？')) return;
     const s1 = 'sal_demo_1', s2 = 'sal_demo_2';
     const dToday = todayStr();
     const dSoon = new Date(Date.now() + 18 * 86400000).toISOString().slice(0, 10);
@@ -3514,15 +3925,15 @@
         { id: 'tx_d5', planId: 'plan_d3', type: 'vip_spend', date: '2026-10-20', itemName: '舒緩補水精華導入', amount: 960, extraCost: 0, beautician: 'Suki', note: '效果不錯', createdAt: new Date().toISOString() }
       ]
     };
-    saveState();
-    showToast('已載入示範資料');
+    saveState(true);
+    showToast(currentUser ? '已載入示範資料（未覆蓋雲端備份）' : '已載入示範資料');
   };
 
   window.confirmClearAll = function() {
-    if (!confirm('確定清空所有 Plan 與紀錄？建議先匯出備份。')) return;
+    if (!confirm('確定清空本機所有 Plan 與紀錄？建議先匯出備份。')) return;
     state = { ...defaultState(), settings: { ...state.settings } };
-    saveState();
-    showToast('已清空全部資料');
+    saveState(true);
+    showToast(currentUser ? '已清空本機資料（雲端備份仍保留）' : '已清空全部資料');
   };
 
   let toastTimer = null;
@@ -3531,8 +3942,40 @@
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
   }
+
+  /* Delegated Action Handler (prevents inline onclick ID interpolation XSS) */
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const id = btn.dataset.id || '';
+    const value = btn.dataset.value || '';
+    const mode = btn.dataset.mode || '';
+    switch (action) {
+      case 'set-currency': setDisplayCurrency(value); break;
+      case 'session-use': openSessionUseModal(id); break;
+      case 'vip-spend': openVipSpendModal(id); break;
+      case 'topup': openTopupModal(id); break;
+      case 'plan-detail': openPlanDetailModal(id); break;
+      case 'edit-plan': openPlanModal(id); break;
+      case 'delete-plan': deletePlan(id); break;
+      case 'toggle-trial': toggleTrialDone(id); break;
+      case 'trade-out': openPlanModal(null, mode || 'session', id); break;
+      case 'edit-tx': editTx(id); break;
+      case 'delete-tx': deleteTx(id); break;
+      default: break;
+    }
+  });
+
+  window.addEventListener('online', () => {
+    ensureFirebase().then((ready) => {
+      if (ready && currentUser && pendingCloudPush && cloud.autoSync && syncStatus !== 'conflict') {
+        pushToCloud(true);
+      }
+    });
+  });
 
   /* Init */
   renderAll();
