@@ -2,13 +2,13 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="My Beauty Diary">
-<meta name="theme-color" content="#5E7F6B">
+<meta name="theme-color" id="themeColorMeta" content="#4E6E5B">
 <title>My Beauty Diary — 美容護理方案記錄</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235E7F6B'/%3E%3Cpath d='M32 14c-6 10-14 14-14 24a14 14 0 0 0 28 0c0-10-8-14-14-24z' fill='%23F4F7F4' opacity='0.92'/%3E%3Ccircle cx='32' cy='40' r='5' fill='%235E7F6B'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234E6E5B'/%3E%3Cpath d='M32 14c-6 10-14 14-14 24a14 14 0 0 0 28 0c0-10-8-14-14-24z' fill='%23F4F7F4' opacity='0.92'/%3E%3Ccircle cx='32' cy='40' r='5' fill='%234E6E5B'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -17,25 +17,30 @@
     --bg: #F3F6F3;
     --surface: #FFFFFF;
     --surface-soft: #EBF1EC;
-    --primary: #5E7F6B;
-    --primary-dark: #425D4D;
+    --surface-subtle: #F7FAF8;
+    --surface-vip-subtle: #FAF6F0;
+    --input-bg: #FAFBF9;
+    --topbar-bg: rgba(243, 246, 243, 0.92);
+    --nav-bg: rgba(255, 255, 255, 0.96);
+    --primary: #4E6E5B;
+    --primary-dark: #375041;
     --primary-light: #DCE7DF;
-    --accent: #B88E65;
+    --accent: #966D42;
     --accent-soft: #F6EFE6;
-    --accent-dark: #8C6640;
-    --trial: #9B869E;
+    --accent-dark: #75522D;
+    --trial: #7B6280;
     --trial-soft: #F3EEF4;
-    --trial-dark: #6D5A70;
-    --extra: #7B8FA1;
+    --trial-dark: #5A465E;
+    --extra: #60788E;
     --extra-soft: #EBF0F4;
-    --danger: #C86B61;
+    --danger: #B84B41;
     --danger-soft: #FAECEA;
-    --warning: #C99442;
+    --warning: #B57D24;
     --warning-soft: #FCF4E6;
-    --text: #27332C;
-    --text-muted: #65746B;
-    --text-light: #8B9890;
-    --border: #E0E7E2;
+    --text: #222E27;
+    --text-muted: #53635A;
+    --text-light: #66756C;
+    --border: #DCE4DE;
     --shadow: 0 4px 16px rgba(45, 65, 53, 0.06);
     --shadow-lg: 0 10px 30px rgba(45, 65, 53, 0.14);
     --radius: 16px;
@@ -43,6 +48,39 @@
     --nav-h: 68px;
     --safe-b: env(safe-area-inset-bottom, 0px);
     --safe-t: env(safe-area-inset-top, 0px);
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #131815;
+    --surface: #1C231F;
+    --surface-soft: #24302A;
+    --surface-subtle: #202A24;
+    --surface-vip-subtle: #2A241E;
+    --input-bg: #171E1A;
+    --topbar-bg: rgba(19, 24, 21, 0.92);
+    --nav-bg: rgba(28, 35, 31, 0.96);
+    --primary: #5D8A70;
+    --primary-dark: #97C2A8;
+    --primary-light: #273A30;
+    --accent: #B38654;
+    --accent-soft: #31271E;
+    --accent-dark: #E3BD92;
+    --trial: #967B9C;
+    --trial-soft: #2C242E;
+    --trial-dark: #D1BBD6;
+    --extra: #7B96AD;
+    --extra-soft: #222C35;
+    --danger: #D97268;
+    --danger-soft: #36201E;
+    --warning: #D49D45;
+    --warning-soft: #332919;
+    --text: #EBF1ED;
+    --text-muted: #B2C0B8;
+    --text-light: #93A39A;
+    --border: #2C3831;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
 
   * {
@@ -88,7 +126,7 @@
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(243, 246, 243, 0.92);
+    background: var(--topbar-bg);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     padding: calc(12px + var(--safe-t)) 16px 10px;
@@ -96,7 +134,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    border-bottom: 1px solid rgba(224, 231, 226, 0.7);
+    border-bottom: 1px solid var(--border);
   }
 
   .brand {
@@ -1251,6 +1289,201 @@
   .plan-top.clickable { cursor: pointer; }
   .hint-text { font-size: 12px; color: var(--text-light); margin-top: 4px; }
   .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  /* Phase 3: Tabular numerals, Legend percentages, Nav badges */
+  .hero-amount,
+  .hero-stat-val,
+  .donut-center strong,
+  .legend-val,
+  .salon-bar-amt,
+  .plan-big,
+  .plan-big-sub,
+  .meta-val,
+  .tx-amt,
+  .tx-date,
+  .appt-date-md {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .legend-pct {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-light);
+    margin-left: 3px;
+  }
+
+  .nav-item {
+    position: relative;
+  }
+
+  .nav-badge {
+    position: absolute;
+    top: 7px;
+    left: calc(50% + 9px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    display: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  }
+  .nav-badge.show { display: inline-block; }
+  .nav-badge.warn { background: var(--warning); }
+
+  /* Dark mode polish for semantic surfaces */
+  .bottom-nav { background: var(--nav-bg); }
+  .plan-meta-grid { background: var(--surface-subtle); }
+  .plan-card.vip .plan-meta-grid { background: var(--surface-vip-subtle); }
+  .form-control { background: var(--input-bg); }
+  .form-control:focus { background: var(--surface); }
+  .guide-box { background: var(--surface-subtle); }
+
+  :root[data-theme="dark"] .hero-card {
+    background: linear-gradient(140deg, #324C3D 0%, #213429 100%);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  :root[data-theme="dark"] .badge.salon,
+  :root[data-theme="dark"] .badge.done {
+    background: #28322C;
+    color: var(--text-muted);
+  }
+  :root[data-theme="dark"] .badge.warn {
+    color: #F0C475;
+  }
+  :root[data-theme="dark"] .alert-box {
+    border-color: #544225;
+  }
+  :root[data-theme="dark"] .alert-content {
+    color: #F2D39B;
+  }
+  :root[data-theme="dark"] .alert-box.danger {
+    border-color: #5B2E2A;
+  }
+  :root[data-theme="dark"] .alert-box.danger .alert-content {
+    color: #F3B2AC;
+  }
+  :root[data-theme="dark"] .cloud-pill.synced {
+    background: #203127;
+    border-color: #365242;
+    color: #9BD0B0;
+  }
+  :root[data-theme="dark"] .cloud-pill.conflict {
+    background: #332919;
+    border-color: #5C4929;
+    color: #F0C475;
+  }
+  :root[data-theme="dark"] .cloud-pill.error {
+    border-color: #5C312D;
+  }
+  :root[data-theme="dark"] .plan-card.vip .progress-track {
+    background: #362C22;
+  }
+  :root[data-theme="dark"] .appt-date-box.soon {
+    color: #F0C475;
+  }
+  :root[data-theme="dark"] .toast {
+    background: #2E3D34;
+    border: 1px solid #415549;
+  }
+  :root[data-theme="dark"] .empty-state {
+    border-color: #38473E;
+  }
+  :root[data-theme="dark"] .btn-primary { background: #466B55; color: #fff; }
+  :root[data-theme="dark"] .btn-vip { background: #9B6F42; color: #fff; }
+  :root[data-theme="dark"] .btn-trial { background: #7B6082; color: #fff; }
+
+  /* Responsive Desktop / Tablet Layout (>= 900px) */
+  .plan-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .plan-grid .plan-card {
+    margin-bottom: 0;
+  }
+
+  @media (min-width: 900px) {
+    .app-shell {
+      max-width: 1080px;
+      padding-left: 210px;
+      padding-bottom: 36px;
+    }
+
+    .bottom-nav {
+      left: max(0px, calc(50% - 540px));
+      transform: none;
+      top: 0;
+      bottom: 0;
+      width: 210px;
+      max-width: 210px;
+      height: 100vh;
+      padding: 84px 14px 20px;
+      border-top: none;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 6px;
+      background: var(--surface);
+    }
+
+    .nav-item {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 11px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+
+    .nav-item:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: var(--surface-soft);
+      color: var(--primary-dark);
+    }
+
+    .nav-badge {
+      position: static;
+      margin-left: auto;
+    }
+
+    .top-bar {
+      padding: 14px 24px 12px;
+    }
+
+    main {
+      padding: 18px 24px 24px;
+    }
+
+    .plan-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    .dash-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .toast {
+      bottom: 24px;
+      left: calc(50% + 105px);
+    }
+  }
 </style>
 </head>
 <body>
@@ -1305,10 +1538,12 @@
     <button type="button" class="nav-item" data-tab="session" onclick="switchTab('session')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/></svg>
       <span>療程</span>
+      <span class="nav-badge" id="navBadge-session" aria-hidden="true"></span>
     </button>
     <button type="button" class="nav-item" data-tab="vip" onclick="switchTab('vip')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
       <span>VIP</span>
+      <span class="nav-badge" id="navBadge-vip" aria-hidden="true"></span>
     </button>
     <button type="button" class="nav-item" data-tab="trial" onclick="switchTab('trial')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
@@ -1358,6 +1593,7 @@
   const CLOUD_KEY = 'beauty_plan_tracker_cloud_v1';
 
   const CURRENCIES = ['MOP', 'HKD', 'CNY'];
+  const VALID_THEMES = ['auto', 'light', 'dark'];
   const VALID_MODES = ['session', 'vip', 'trial'];
   const VALID_TX_TYPES = ['session_use', 'session_topup', 'vip_spend', 'vip_topup', 'trade_out'];
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -1368,7 +1604,8 @@
     updatedAt: new Date().toISOString(),
     settings: {
       displayCurrency: 'MOP',
-      expiryWarnDays: 30
+      expiryWarnDays: 30,
+      theme: 'auto'
     },
     salons: [],
     plans: [],
@@ -1419,6 +1656,9 @@
     const expiryWarnDays = Number.isFinite(warnDaysRaw)
       ? Math.max(1, Math.min(180, warnDaysRaw))
       : base.settings.expiryWarnDays;
+    const theme = VALID_THEMES.includes(rawSettings.theme)
+      ? rawSettings.theme
+      : base.settings.theme;
 
     const salonIdMap = new Map();
     const usedSalonIds = new Set();
@@ -1557,7 +1797,7 @@
     return {
       version: 1,
       updatedAt: cleanIsoStr(raw.updatedAt, base.updatedAt),
-      settings: { displayCurrency, expiryWarnDays },
+      settings: { displayCurrency, expiryWarnDays, theme },
       salons,
       plans,
       transactions
@@ -1896,9 +2136,53 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
+  /* Theme Management */
+  const systemDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme() {
+    const pref = state.settings.theme || 'auto';
+    const isDark = pref === 'dark' || (pref === 'auto' && Boolean(systemDarkQuery?.matches));
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+    const meta = document.getElementById('themeColorMeta');
+    if (meta) meta.setAttribute('content', isDark ? '#131815' : '#4E6E5B');
+  }
+  if (systemDarkQuery) {
+    const onSystemThemeChange = () => {
+      if ((state.settings.theme || 'auto') === 'auto') applyTheme();
+    };
+    if (systemDarkQuery.addEventListener) systemDarkQuery.addEventListener('change', onSystemThemeChange);
+    else if (systemDarkQuery.addListener) systemDarkQuery.addListener(onSystemThemeChange);
+  }
+
+  function updateNavBadges() {
+    const counts = { session: { n: 0, danger: false }, vip: { n: 0, danger: false } };
+    for (const p of state.plans) {
+      if (p.mode !== 'session' && p.mode !== 'vip') continue;
+      const m = computePlanMetrics(p);
+      if (m.isDone) continue;
+      if (m.isExpired || m.isExpiringSoon || m.isLow) {
+        counts[p.mode].n += 1;
+        if (m.isExpired) counts[p.mode].danger = true;
+      }
+    }
+    for (const mode of ['session', 'vip']) {
+      const badge = document.getElementById(`navBadge-${mode}`);
+      if (!badge) continue;
+      const info = counts[mode];
+      if (info.n > 0) {
+        badge.textContent = info.n > 9 ? '9+' : String(info.n);
+        badge.className = `nav-badge show${info.danger ? '' : ' warn'}`;
+      } else {
+        badge.textContent = '';
+        badge.className = 'nav-badge';
+      }
+    }
+  }
+
   /* Rendering */
   function renderAll() {
+    applyTheme();
     updateCloudPill();
+    updateNavBadges();
     renderDashboard();
     renderSessionTab();
     renderVipTab();
@@ -1951,7 +2235,7 @@
   function renderDonutSVG(sessionAmt, vipAmt, trialAmt, extraAmt, planCount = state.plans.length) {
     const total = sessionAmt + vipAmt + trialAmt + extraAmt;
     if (total <= 0) {
-      return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="#E6ECE8" stroke-width="14"/></svg>
+      return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="var(--surface-soft)" stroke-width="14"/></svg>
         <div class="donut-center"><span>尚無數據</span><strong>0</strong></div>`;
     }
     const r = 38;
@@ -1962,11 +2246,11 @@
     const eLen = (extraAmt / total) * c;
 
     return `<svg viewBox="0 0 100 100">
-      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#EBF1EC" stroke-width="14"/>
-      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#5E7F6B" stroke-width="14" stroke-dasharray="${sLen} ${c}" stroke-dashoffset="0"/>
-      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#B88E65" stroke-width="14" stroke-dasharray="${vLen} ${c}" stroke-dashoffset="${-sLen}"/>
-      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#9B869E" stroke-width="14" stroke-dasharray="${tLen} ${c}" stroke-dashoffset="${-(sLen + vLen)}"/>
-      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#7B8FA1" stroke-width="14" stroke-dasharray="${eLen} ${c}" stroke-dashoffset="${-(sLen + vLen + tLen)}"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--surface-soft)" stroke-width="14"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--primary)" stroke-width="14" stroke-dasharray="${sLen} ${c}" stroke-dashoffset="0"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--accent)" stroke-width="14" stroke-dasharray="${vLen} ${c}" stroke-dashoffset="${-sLen}"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--trial)" stroke-width="14" stroke-dasharray="${tLen} ${c}" stroke-dashoffset="${-(sLen + vLen)}"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--extra)" stroke-width="14" stroke-dasharray="${eLen} ${c}" stroke-dashoffset="${-(sLen + vLen + tLen)}"/>
     </svg>
     <div class="donut-center"><span>共 ${planCount} 項</span><strong>${fmtShortNum(total)}</strong></div>`;
   }
@@ -2042,6 +2326,7 @@
     }
 
     // Spending Breakdown Card
+    const pctStr = (amt) => (t.totalSpent > 0 && amt > 0) ? `<span class="legend-pct">${Math.round((amt / t.totalSpent) * 100)}%</span>` : '';
     html += `
       <div class="card">
         <div class="section-head" style="margin-top:0;margin-bottom:12px;">
@@ -2055,19 +2340,19 @@
           <div class="legend-list">
             <div class="legend-item">
               <span class="legend-left"><span class="legend-swatch" style="background:var(--primary)"></span>療程購買金額</span>
-              <span class="legend-val">${fmtShortNum(t.sessionPlanPaid)}</span>
+              <span class="legend-val">${fmtShortNum(t.sessionPlanPaid)}${pctStr(t.sessionPlanPaid)}</span>
             </div>
             <div class="legend-item">
               <span class="legend-left"><span class="legend-swatch" style="background:var(--accent)"></span>VIP 實付儲值</span>
-              <span class="legend-val">${fmtShortNum(t.vipPaid)}</span>
+              <span class="legend-val">${fmtShortNum(t.vipPaid)}${pctStr(t.vipPaid)}</span>
             </div>
             <div class="legend-item">
               <span class="legend-left"><span class="legend-swatch" style="background:var(--trial)"></span>單次試做金額</span>
-              <span class="legend-val">${fmtShortNum(t.trialPaid)}</span>
+              <span class="legend-val">${fmtShortNum(t.trialPaid)}${pctStr(t.trialPaid)}</span>
             </div>
             <div class="legend-item">
               <span class="legend-left"><span class="legend-swatch" style="background:var(--extra)"></span>額外加購／差額</span>
-              <span class="legend-val">${fmtShortNum(t.totalExtra)}</span>
+              <span class="legend-val">${fmtShortNum(t.totalExtra)}${pctStr(t.totalExtra)}</span>
             </div>
           </div>
         </div>
@@ -2383,7 +2668,7 @@
         </div>
       `;
     } else {
-      html += list.map(({ p, m }) => `
+      html += `<div class="plan-grid">` + list.map(({ p, m }) => `
         <article class="plan-card ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
           <div class="plan-top clickable" data-action="plan-detail" data-id="${esc(p.id)}">
             <div style="min-width:0;flex:1;">
@@ -2422,7 +2707,7 @@
             <button type="button" class="btn btn-outline" data-action="plan-detail" data-id="${esc(p.id)}">詳情</button>
           </div>
         </article>
-      `).join('');
+      `).join('') + `</div>`;
     }
     el.innerHTML = html;
   }
@@ -2450,7 +2735,7 @@
         </div>
       `;
     } else {
-      html += list.map(({ p, m }) => `
+      html += `<div class="plan-grid">` + list.map(({ p, m }) => `
         <article class="plan-card vip ${m.isDone ? 'done' : ''} ${m.isExpired && !m.isDone ? 'expired' : ''}">
           <div class="plan-top clickable" data-action="plan-detail" data-id="${esc(p.id)}">
             <div style="min-width:0;flex:1;">
@@ -2490,7 +2775,7 @@
             <button type="button" class="btn btn-outline" data-action="plan-detail" data-id="${esc(p.id)}">詳情</button>
           </div>
         </article>
-      `).join('');
+      `).join('') + `</div>`;
     }
     el.innerHTML = html;
   }
@@ -2546,7 +2831,7 @@
         </div>
       `;
     } else {
-      html += list.map(p => {
+      html += `<div class="plan-grid">` + list.map(p => {
         const done = p.trialDone !== false;
         return `
           <article class="plan-card trial ${done ? 'done' : ''}">
@@ -2578,7 +2863,7 @@
             </div>
           </article>
         `;
-      }).join('');
+      }).join('') + `</div>`;
     }
     el.innerHTML = html;
   }
@@ -2813,6 +3098,17 @@
             <div class="setting-desc">距離到期日前幾日開始提醒</div>
           </div>
           <input type="number" min="1" max="180" class="form-control" style="width:92px;text-align:right;padding:7px 9px;" value="${esc(state.settings.expiryWarnDays)}" onchange="updateSetting('expiryWarnDays', Math.max(1, Math.min(180, parseInt(this.value, 10) || 30)))">
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">外觀主題</div>
+            <div class="setting-desc">可自動跟隨裝置或手動切換深／淺色</div>
+          </div>
+          <select class="inline-select" onchange="updateSetting('theme', this.value)">
+            <option value="auto" ${(state.settings.theme || 'auto') === 'auto' ? 'selected' : ''}>跟隨系統</option>
+            <option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>淺色模式</option>
+            <option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>深色模式</option>
+          </select>
         </div>
       </div>
 
