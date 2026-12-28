@@ -8,7 +8,9 @@
 <meta name="apple-mobile-web-app-title" content="My Beauty Diary">
 <meta name="theme-color" id="themeColorMeta" content="#4E6E5B">
 <title>My Beauty Diary — 美容護理方案記錄</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234E6E5B'/%3E%3Cpath d='M32 14c-6 10-14 14-14 24a14 14 0 0 0 28 0c0-10-8-14-14-24z' fill='%23F4F7F4' opacity='0.92'/%3E%3Ccircle cx='32' cy='40' r='5' fill='%234E6E5B'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="manifest" href="./manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1484,6 +1486,81 @@
       left: calc(50% + 105px);
     }
   }
+
+  /* Phase 4: Spending Trend Chart & Filtered Records Summary */
+  .trend-chart {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    align-items: end;
+    padding-top: 8px;
+  }
+  .trend-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .trend-val {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    min-height: 15px;
+  }
+  .trend-bar-wrap {
+    width: 100%;
+    max-width: 34px;
+    height: 82px;
+    background: var(--surface-soft);
+    border-radius: 8px;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+  }
+  .trend-bar {
+    width: 100%;
+    border-radius: 8px 8px 0 0;
+    background: var(--primary-light);
+    transition: height 0.35s ease;
+    min-height: 0;
+  }
+  .trend-bar.has-val { background: #7D9F8B; }
+  .trend-bar.current { background: var(--primary); }
+  .trend-label {
+    font-size: 11.5px;
+    color: var(--text-light);
+    font-variant-numeric: tabular-nums;
+  }
+  .trend-col.current .trend-label,
+  .trend-col.current .trend-val {
+    color: var(--primary-dark);
+    font-weight: 700;
+  }
+
+  .records-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    align-items: center;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 9px 12px;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .records-summary strong {
+    color: var(--text);
+    font-weight: 700;
+  }
 </style>
 </head>
 <body>
@@ -2375,6 +2452,73 @@
       </div>
     `;
 
+    // Monthly & Annual Spending Trend (last 6 months + current year total)
+    const now = new Date();
+    const curYearStr = String(now.getFullYear());
+    const monthBuckets = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      monthBuckets.push({ key, label: `${d.getMonth() + 1}月`, amount: 0, isCurrent: i === 0 });
+    }
+    const monthMap = Object.fromEntries(monthBuckets.map(b => [b.key, b]));
+    let thisYearTotal = 0;
+
+    for (const p of state.plans) {
+      const pCur = CURRENCIES.includes(p.currency) ? p.currency : 'MOP';
+      if (pCur !== dc) continue;
+      const ym = (p.purchaseDate || '').slice(0, 7);
+      const amt = num(p.initialPaid);
+      if (ym.startsWith(curYearStr)) thisYearTotal += amt;
+      if (monthMap[ym]) monthMap[ym].amount += amt;
+    }
+    for (const tx of state.transactions) {
+      const p = state.plans.find(x => x.id === tx.planId);
+      if (!p) continue;
+      const pCur = CURRENCIES.includes(p.currency) ? p.currency : 'MOP';
+      if (pCur !== dc) continue;
+      const ym = (tx.date || '').slice(0, 7);
+      if (!ym) continue;
+      let cash = 0;
+      if (tx.type === 'session_topup') cash = num(tx.amount);
+      else if (tx.type === 'vip_topup') cash = num(tx.paidAmount);
+      else if (tx.type === 'session_use' || tx.type === 'vip_spend') cash = num(tx.extraCost);
+      if (cash > 0) {
+        if (ym.startsWith(curYearStr)) thisYearTotal += cash;
+        if (monthMap[ym]) monthMap[ym].amount += cash;
+      }
+    }
+
+    const maxMonthAmt = Math.max(...monthBuckets.map(b => b.amount), 1);
+    const fmtCompactTrend = (v) => {
+      if (v <= 0) return '';
+      if (v >= 10000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+      return fmtShortNum(v);
+    };
+
+    html += `
+      <div class="card">
+        <div class="section-head" style="margin-top:0;margin-bottom:6px;">
+          <h2 class="section-title">近 6 個月實付趨勢</h2>
+          <span style="font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums;">${curYearStr} 年度：<strong>${esc(fmtMoney(thisYearTotal, dc))}</strong></span>
+        </div>
+        <div class="trend-chart">
+          ${monthBuckets.map(b => {
+            const hPct = b.amount > 0 ? Math.max(8, Math.round((b.amount / maxMonthAmt) * 100)) : 0;
+            return `
+              <div class="trend-col ${b.isCurrent ? 'current' : ''}">
+                <div class="trend-val">${esc(fmtCompactTrend(b.amount))}</div>
+                <div class="trend-bar-wrap" title="${esc(b.key)}：${esc(fmtMoney(b.amount, dc))}">
+                  <div class="trend-bar ${b.amount > 0 ? 'has-val' : ''} ${b.isCurrent ? 'current' : ''}" style="height:${hPct}%"></div>
+                </div>
+                <div class="trend-label">${esc(b.label)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
     // Upcoming Appointments (from transaction nextDate)
     const today = todayStr();
     const upcomingAppts = state.transactions
@@ -2968,17 +3112,144 @@
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
 
+  function buildRecordsSummaryHtml(filtered) {
+    if (filtered.length === 0) return '';
+    let sessionsUsed = 0;
+    const cashByCur = {};
+    const vipSpendByCur = {};
+    for (const tx of filtered) {
+      const p = state.plans.find(x => x.id === tx.planId);
+      const cur = (p && CURRENCIES.includes(p.currency)) ? p.currency : state.settings.displayCurrency;
+      if (tx.type === 'session_use') {
+        sessionsUsed += num(tx.sessions);
+        if (num(tx.extraCost) > 0) cashByCur[cur] = (cashByCur[cur] || 0) + num(tx.extraCost);
+      } else if (tx.type === 'session_topup') {
+        if (num(tx.amount) > 0) cashByCur[cur] = (cashByCur[cur] || 0) + num(tx.amount);
+      } else if (tx.type === 'vip_spend') {
+        if (num(tx.amount) > 0) vipSpendByCur[cur] = (vipSpendByCur[cur] || 0) + num(tx.amount);
+        if (num(tx.extraCost) > 0) cashByCur[cur] = (cashByCur[cur] || 0) + num(tx.extraCost);
+      } else if (tx.type === 'vip_topup') {
+        if (num(tx.paidAmount) > 0) cashByCur[cur] = (cashByCur[cur] || 0) + num(tx.paidAmount);
+      }
+    }
+    const parts = [`<span>篩選結果 <strong>${filtered.length}</strong> 筆</span>`];
+    if (sessionsUsed > 0) {
+      parts.push(`<span>核銷 <strong>${fmtNum(sessionsUsed)}</strong> 次</span>`);
+    }
+    const vipKeys = Object.keys(vipSpendByCur);
+    if (vipKeys.length > 0) {
+      const str = vipKeys.map(c => esc(fmtMoney(vipSpendByCur[c], c))).join(' · ');
+      parts.push(`<span>VIP 扣款 <strong>${str}</strong></span>`);
+    }
+    const cashKeys = Object.keys(cashByCur);
+    if (cashKeys.length > 0) {
+      const str = cashKeys.map(c => esc(fmtMoney(cashByCur[c], c))).join(' · ');
+      parts.push(`<span>實付／加購 <strong>${str}</strong></span>`);
+    }
+    return `<div class="records-summary">${parts.join('')}</div>`;
+  }
+
   function renderRecordsTxListOnly() {
     const filtered = getFilteredTransactions();
     const countEl = document.getElementById('recordsTxCount');
+    const summaryEl = document.getElementById('recordsSummaryStrip');
     const listEl = document.getElementById('recordsTxList');
     if (countEl) countEl.textContent = `全部消費與異動紀錄（${filtered.length}）`;
+    if (summaryEl) summaryEl.innerHTML = buildRecordsSummaryHtml(filtered);
     if (listEl) {
       listEl.innerHTML = filtered.length === 0
         ? `<div style="text-align:center;padding:22px 8px;color:var(--text-light);font-size:13.5px;">暫無符合條件的紀錄</div>`
         : filtered.map(tx => renderTxItem(tx, true)).join('');
     }
   }
+
+  function csvCell(v) {
+    const s = String(v ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  window.exportRecordsCsv = async function() {
+    const filtered = getFilteredTransactions();
+    if (filtered.length === 0) {
+      showToast('目前沒有可匯出的紀錄');
+      return;
+    }
+    const typeNames = {
+      session_use: '療程使用',
+      session_topup: '療程加次',
+      vip_spend: 'VIP 扣款',
+      vip_topup: 'VIP 增值',
+      trade_out: '舊案折抵'
+    };
+    const header = ['日期', '類型', '美容院', '方案名稱', '所做項目', '幣別', '次數變動', 'VIP金額變動', '實付或加購金額', '美容師', '下次預約', '備註'];
+    const rows = [header.map(csvCell).join(',')];
+
+    for (const tx of filtered) {
+      const p = state.plans.find(x => x.id === tx.planId);
+      const cur = p ? p.currency : state.settings.displayCurrency;
+      const salonName = p ? getSalonName(p.salonId) : '';
+      const planName = p ? p.name : '已刪除的 Plan';
+      let sessionDelta = '';
+      let vipDelta = '';
+      let cashPaid = '';
+
+      if (tx.type === 'session_use') {
+        sessionDelta = `-${fmtNum(tx.sessions)}`;
+        cashPaid = num(tx.extraCost) > 0 ? String(num(tx.extraCost)) : '0';
+      } else if (tx.type === 'session_topup') {
+        sessionDelta = `+${fmtNum(tx.sessions)}`;
+        cashPaid = String(num(tx.amount));
+      } else if (tx.type === 'vip_spend') {
+        vipDelta = `-${num(tx.amount)}`;
+        cashPaid = num(tx.extraCost) > 0 ? String(num(tx.extraCost)) : '0';
+      } else if (tx.type === 'vip_topup') {
+        vipDelta = `+${num(tx.paidAmount) + num(tx.bonusAmount)}`;
+        cashPaid = String(num(tx.paidAmount));
+      } else if (tx.type === 'trade_out') {
+        if (p && p.mode === 'session') sessionDelta = `-${fmtNum(tx.sessions)}`;
+        else vipDelta = `-${num(tx.amount)}`;
+      }
+
+      rows.push([
+        (!tx.date || tx.isLegacy) ? '早期紀錄' : tx.date,
+        typeNames[tx.type] || tx.type,
+        salonName,
+        planName,
+        tx.itemName || '',
+        cur,
+        sessionDelta,
+        vipDelta,
+        cashPaid,
+        tx.beautician || '',
+        tx.nextDate || '',
+        tx.note || ''
+      ].map(csvCell).join(','));
+    }
+
+    const csvContent = '\uFEFF' + rows.join('\r\n');
+    const filename = `beauty_records_${todayStr()}.csv`;
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+    const file = new File([blob], filename, { type: 'text/csv' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'My Beauty Diary 消費紀錄 CSV' });
+        showToast('已開啟 CSV 分享');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`已匯出 ${filtered.length} 筆紀錄為 CSV`);
+  };
 
   function renderRecordsTab() {
     const el = document.getElementById('tab-records');
@@ -3005,6 +3276,7 @@
 
       <div class="section-head">
         <h2 class="section-title" id="recordsTxCount">全部消費與異動紀錄（${filtered.length}）</h2>
+        <button type="button" class="btn btn-sm btn-outline" onclick="exportRecordsCsv()">匯出 CSV</button>
       </div>
       <input type="search" class="search-input" placeholder="搜尋療程名稱、美容院、項目或備註..." value="${esc(filters.txSearch)}" oncompositionstart="onTxSearchCompStart()" oncompositionend="onTxSearchCompEnd(this.value)" oninput="setTxSearch(this.value)">
       <div class="filter-bar">
@@ -3023,6 +3295,8 @@
           </select>
         ` : ''}
       </div>
+
+      <div id="recordsSummaryStrip">${buildRecordsSummaryHtml(filtered)}</div>
 
       <div class="card" id="recordsTxList" style="padding:8px 15px;">
         ${filtered.length === 0
@@ -4847,6 +5121,11 @@
   /* Init */
   renderAll();
   initCloudOnLoad();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
 })();
 </script>
 </body>

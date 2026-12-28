@@ -1,0 +1,20 @@
+{
+  "name": "My Beauty Diary — 美容護理方案記錄",
+  "short_name": "Beauty Diary",
+  "description": "美容療程次數、VIP 儲值卡餘額、單次試做與預約管理記錄工具",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F3F6F3",
+  "theme_color": "#4E6E5B",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
