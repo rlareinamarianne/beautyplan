@@ -1002,16 +1002,45 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
     padding: 16px 18px 12px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
+  }
+
+  .modal-header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
   }
 
   .modal-header h2 {
     margin: 0;
     font-size: 17px;
     font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
+
+  .back-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--surface-soft);
+    color: var(--text-muted);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background .15s, color .15s;
+  }
+
+  .back-btn.show { display: flex; }
+  .back-btn:hover { background: var(--border); color: var(--text); }
+  .back-btn svg { width: 18px; height: 18px; }
 
   .close-btn {
     width: 32px;
@@ -1023,6 +1052,7 @@
     align-items: center;
     justify-content: center;
     font-size: 18px;
+    flex-shrink: 0;
   }
 
   .modal-body {
@@ -1754,7 +1784,12 @@
 <div class="modal-backdrop" id="modalBackdrop">
   <div class="modal-sheet" role="dialog" aria-modal="true">
     <div class="modal-header">
-      <h2 id="modalTitle">標題</h2>
+      <div class="modal-header-left">
+        <button type="button" class="back-btn" id="modalBackBtn" onclick="requestModalBack()" aria-label="返回上一頁" title="返回上一頁">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <h2 id="modalTitle">標題</h2>
+      </div>
       <button type="button" class="close-btn" onclick="requestCloseModal()" aria-label="關閉">×</button>
     </div>
     <div class="modal-body" id="modalBody"></div>
@@ -2057,6 +2092,8 @@
   let cloudConflictData = null;
   let isComposingSearch = false;
   let modalFormDirty = false;
+  let modalStack = [];
+  let currentModalMeta = null;
 
   function loadState() {
     try {
@@ -2363,13 +2400,19 @@
   }
 
   /* Navigation */
-  window.switchTab = function(tab) {
+  window.switchTab = function(tab, fromPop = false) {
+    const prevTab = activeTab;
     activeTab = tab;
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
     document.getElementById(`tab-${tab}`).classList.add('active');
     document.querySelector(`.nav-item[data-tab="${tab}"]`).classList.add('active');
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (!fromPop && tab !== prevTab && window.history?.pushState) {
+      try {
+        history.pushState({ appNav: true, tab, modalDepth: 0 }, '');
+      } catch {}
+    }
   };
 
   /* Theme Management */
@@ -3596,7 +3639,7 @@
   };
 
   /* Settings & Salon Management Modal */
-  window.openSettingsModal = function() {
+  window.openSettingsModal = function(opts = {}) {
     const salonCounts = {};
     for (const p of state.plans) {
       if (p.salonId) salonCounts[p.salonId] = (salonCounts[p.salonId] || 0) + 1;
@@ -3660,7 +3703,7 @@
               <div class="setting-desc">有多幣別時於總覽副標顯示參考合計（原帳目仍獨立）</div>
             </div>
             <label class="switch">
-              <input type="checkbox" ${state.settings.showConvertedTotal ? 'checked' : ''} onchange="updateSetting('showConvertedTotal', this.checked); openSettingsModal();">
+              <input type="checkbox" ${state.settings.showConvertedTotal ? 'checked' : ''} onchange="updateSetting('showConvertedTotal', this.checked); openSettingsModal({ replace: true });">
               <span class="slider"></span>
             </label>
           </div>
@@ -3696,7 +3739,11 @@
         <button type="button" class="btn btn-danger" onclick="confirmClearAll()">清空本機資料</button>
       </div>
     `;
-    openModal('系統設定與店家管理', html);
+    openModal('系統設定與店家管理', html, {
+      modalId: 'settings',
+      reopen: () => openSettingsModal({ replace: true, fromPop: true }),
+      ...opts
+    });
   };
 
   function updateSalonFiltersAfterRemoval(oldId, newId = 'all') {
@@ -3716,12 +3763,12 @@
           <div class="hint-text">若輸入已存在的店家名稱，系統會詢問是否合併兩間店家。</div>
         </div>
         <div class="btn-grid-2" style="margin-top:0;">
-          <button type="button" class="btn btn-outline" onclick="openSettingsModal()">返回設定</button>
+          <button type="button" class="btn btn-outline" onclick="requestModalBack()">← 返回設定</button>
           <button type="submit" class="btn btn-primary">儲存名稱</button>
         </div>
       </form>
     `;
-    openModal('更名美容院', html);
+    openModal('更名美容院', html, { modalId: 'rename-salon:' + s.id });
   };
 
   window.submitRenameSalon = async function(e, salonId) {
@@ -3731,7 +3778,7 @@
     const newName = cleanStr(new FormData(e.target).get('newName'), 120);
     if (!newName) return;
     if (newName === s.name) {
-      openSettingsModal();
+      finishModalAction();
       return;
     }
     const dup = state.salons.find(x => x.id !== salonId && x.name.toLowerCase() === newName.toLowerCase());
@@ -3749,13 +3796,13 @@
       updateSalonFiltersAfterRemoval(salonId, dup.id);
       saveState();
       showToast(`已合併至「${dup.name}」`);
-      openSettingsModal();
+      finishModalAction();
       return;
     }
     s.name = newName;
     saveState();
     showToast('已更新美容院名稱');
-    openSettingsModal();
+    finishModalAction();
   };
 
   window.openMergeSalonModal = function(fromId) {
@@ -3773,12 +3820,12 @@
           <div class="hint-text">「${esc(from.name)}」的所有方案將轉移至目標店家，並移除原項目。</div>
         </div>
         <div class="btn-grid-2" style="margin-top:0;">
-          <button type="button" class="btn btn-outline" onclick="openSettingsModal()">返回設定</button>
+          <button type="button" class="btn btn-outline" onclick="requestModalBack()">← 返回設定</button>
           <button type="submit" class="btn btn-primary">確認合併</button>
         </div>
       </form>
     `;
-    openModal('合併美容院', html);
+    openModal('合併美容院', html, { modalId: 'merge-salon:' + from.id });
   };
 
   window.submitMergeSalon = async function(e, fromId) {
@@ -3794,7 +3841,7 @@
     updateSalonFiltersAfterRemoval(fromId, targetId);
     saveState();
     showToast(`已將「${from.name}」合併至「${target.name}」`);
-    openSettingsModal();
+    finishModalAction();
   };
 
   window.deleteSalon = async function(salonId) {
@@ -3817,15 +3864,46 @@
     updateSalonFiltersAfterRemoval(salonId, 'all');
     saveState();
     showToast(`已刪除「${s.name}」`);
-    openSettingsModal();
+    openSettingsModal({ replace: true });
   };
 
-  /* Modal Helpers & Dirty Form Guard */
-  function openModal(title, bodyHtml) {
+  /* Modal Helpers, Navigation Stack & Dirty Form Guard */
+  function isModalOpen() {
+    return Boolean(document.getElementById('modalBackdrop')?.classList.contains('open'));
+  }
+
+  function willHaveModalParent(modalId, replace = false) {
+    if (replace) return modalStack.length > 0;
+    return Boolean(isModalOpen() && currentModalMeta && currentModalMeta.reopen && currentModalMeta.id !== modalId);
+  }
+
+  function formFooterHtml(submitText, submitCls, hasParent, submitId = '') {
+    const idAttr = submitId ? ` id="${submitId}"` : '';
+    const backAction = hasParent ? 'requestModalBack()' : 'requestCloseModal()';
+    const backLabel = hasParent ? '← 返回上一頁' : '取消';
+    return `<div class="btn-grid-2" style="margin-top:16px">
+      <button type="button" class="btn btn-outline" onclick="${backAction}">${backLabel}</button>
+      <button type="submit"${idAttr} class="btn ${submitCls}">${submitText}</button>
+    </div>`;
+  }
+
+  function openModal(title, bodyHtml, opts = {}) {
+    const { modalId = '', reopen = null, replace = false, fromPop = false } = opts;
+    const wasOpen = isModalOpen();
+    const isSameModal = Boolean(wasOpen && currentModalMeta && modalId && currentModalMeta.id === modalId);
+    if (!replace && wasOpen && currentModalMeta && currentModalMeta.reopen && !isSameModal) {
+      modalStack.push(currentModalMeta);
+    } else if (!replace && !wasOpen) {
+      modalStack = [];
+    }
+    currentModalMeta = modalId ? { id: modalId, reopen } : null;
     modalFormDirty = false;
     document.getElementById('modalTitle').textContent = title;
     const body = document.getElementById('modalBody');
     body.innerHTML = bodyHtml;
+    body.scrollTop = 0;
+    const backBtn = document.getElementById('modalBackBtn');
+    if (backBtn) backBtn.classList.toggle('show', modalStack.length > 0);
     document.getElementById('modalBackdrop').classList.add('open');
     document.body.classList.add('modal-open');
     const form = body.querySelector('form');
@@ -3834,12 +3912,23 @@
       form.addEventListener('input', markDirty, { once: true });
       form.addEventListener('change', markDirty, { once: true });
     }
+    if (!fromPop && !replace && !isSameModal && window.history?.pushState) {
+      try {
+        history.pushState({ appNav: true, tab: activeTab, modalDepth: modalStack.length + 1 }, '');
+      } catch {}
+    }
   }
+
   window.closeModal = function() {
     modalFormDirty = false;
+    modalStack = [];
+    currentModalMeta = null;
+    const backBtn = document.getElementById('modalBackBtn');
+    if (backBtn) backBtn.classList.remove('show');
     document.getElementById('modalBackdrop').classList.remove('open');
     document.body.classList.remove('modal-open');
   };
+
   window.requestCloseModal = async function() {
     if (modalFormDirty) {
       const ok = await showConfirm({
@@ -3849,10 +3938,46 @@
         cancelText: '繼續編輯',
         danger: true
       });
-      if (!ok) return;
+      if (!ok) return false;
     }
     closeModal();
+    return true;
   };
+
+  window.requestModalBack = async function() {
+    if (modalFormDirty) {
+      const ok = await showConfirm({
+        title: '放棄尚未儲存的內容？',
+        message: '您已編輯表單內容，返回上一頁後未儲存的文字將會遺失。',
+        confirmText: '放棄並返回',
+        cancelText: '繼續編輯',
+        danger: true
+      });
+      if (!ok) return false;
+    }
+    modalFormDirty = false;
+    if (modalStack.length > 0) {
+      const parent = modalStack.pop();
+      if (parent && typeof parent.reopen === 'function') {
+        parent.reopen();
+        return true;
+      }
+    }
+    closeModal();
+    return true;
+  };
+
+  function finishModalAction() {
+    modalFormDirty = false;
+    if (modalStack.length > 0) {
+      const parent = modalStack.pop();
+      if (parent && typeof parent.reopen === 'function') {
+        parent.reopen();
+        return;
+      }
+    }
+    closeModal();
+  }
 
   function salonDatalistHtml() {
     return `<datalist id="salonOptions">${state.salons.map(s => `<option value="${esc(s.name)}"></option>`).join('')}</datalist>`;
@@ -3984,6 +4109,10 @@
     const initCurrency = existing?.currency || preFill?.currency || state.settings.displayCurrency;
     const initName = existing ? existing.name : (preFill?.name || '');
     const initNote = existing ? (existing.note || '') : (preFill?.note || '');
+
+    const modalId = existing ? 'plan-edit:' + existing.id : 'plan-new';
+    const hasParent = willHaveModalParent(modalId);
+    const submitCls = mode === 'vip' ? 'btn-vip' : (mode === 'trial' ? 'btn-trial' : 'btn-primary');
 
     const html = `
       <form id="planForm" onsubmit="submitPlanForm(event, '${esc(existing ? existing.id : '')}')">
@@ -4117,10 +4246,10 @@
           <textarea class="form-control" name="note" placeholder="條款、贈品、銷售同事等備註">${esc(initNote)}</textarea>
         </div>
 
-        <button type="submit" class="btn ${mode === 'vip' ? 'btn-vip' : (mode === 'trial' ? 'btn-trial' : 'btn-primary')} btn-block" id="pf_submit_btn">${existing ? '儲存修改' : '建立 Plan'}</button>
+        ${formFooterHtml(existing ? '儲存修改' : '建立 Plan', submitCls, hasParent, 'pf_submit_btn')}
       </form>
     `;
-    openModal(existing ? '編輯 Plan' : (preFill ? '從試做轉建正式方案' : '新增護理方案'), html);
+    openModal(existing ? '編輯 Plan' : (preFill ? '從試做轉建正式方案' : '新增護理方案'), html, { modalId });
     if (!existing) {
       populateTradeInSelect(preTradeInPlanId);
       if (preTradeInPlanId) {
@@ -4228,7 +4357,7 @@
     const nameInput = document.getElementById('pf_name_input');
     if (nameInput) nameInput.placeholder = mode === 'session' ? '例如：皮秒去斑 10 次' : (mode === 'vip' ? '例如：VIP 金卡儲值' : '例如：水光肌單次體驗');
     const submitBtn = document.getElementById('pf_submit_btn');
-    submitBtn.className = `btn ${mode === 'vip' ? 'btn-vip' : (mode === 'trial' ? 'btn-trial' : 'btn-primary')} btn-block`;
+    if (submitBtn) submitBtn.className = `btn ${mode === 'vip' ? 'btn-vip' : (mode === 'trial' ? 'btn-trial' : 'btn-primary')}`;
     const preview = document.getElementById('pf_preview');
     preview.className = `calc-preview ${mode === 'vip' ? 'vip' : (mode === 'trial' ? 'trial' : '')}`;
     updatePlanPreview();
@@ -4355,8 +4484,9 @@
       showToast(mode === 'trial' ? '已新增試做紀錄' : (oldPlan ? '已建立新方案並完成舊方案折抵' : '已建立新 Plan'));
       switchTab(mode);
     }
-    closeModal();
     saveState();
+    if (existingId) finishModalAction();
+    else closeModal();
   };
 
   /* 2. Session Use Modal */
@@ -4393,6 +4523,8 @@
     const initSessions = tx?.sessions ?? 1;
     const initAmt = m.avgUnitCost > 0 ? Math.round(num(initSessions) * m.avgUnitCost * 100) / 100 : '';
     const initBeautician = tx ? (tx.beautician || '') : getLastBeautician(p.id);
+    const modalId = tx ? 'tx-edit:' + tx.id : 'session-use:' + p.id;
+    const hasParent = willHaveModalParent(modalId);
 
     const html = `
       <form onsubmit="submitSessionUse(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}')">
@@ -4441,10 +4573,10 @@
           <label class="form-label">療程備註 <span class="opt">(感受／皮膚狀況)</span></label>
           <textarea class="form-control" name="note" placeholder="例如：本次加強保濕，無紅腫反應">${esc(tx?.note || '')}</textarea>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">${tx ? '儲存修改' : '確認核銷療程'}</button>
+        ${formFooterHtml(tx ? '儲存修改' : '確認核銷療程', 'btn-primary', hasParent)}
       </form>
     `;
-    openModal(tx ? '編輯療程使用紀錄' : '記錄療程使用', html);
+    openModal(tx ? '編輯療程使用紀錄' : '記錄療程使用', html, { modalId });
   };
 
   window.submitSessionUse = function(e, planId, editTxId) {
@@ -4474,8 +4606,8 @@
       state.transactions.unshift(data);
       showToast(`已核銷 ${fmtNum(data.sessions)} 次療程`);
     }
-    closeModal();
     saveState();
+    finishModalAction();
   };
 
   /* 3. VIP Spend Modal */
@@ -4487,6 +4619,8 @@
     const discount = num(p.defaultDiscount, 10) || 10;
     const avail = m.remainingBalance + (tx ? num(tx.amount) : 0);
     const initBeautician = tx ? (tx.beautician || '') : getLastBeautician(p.id);
+    const modalId = tx ? 'tx-edit:' + tx.id : 'vip-spend:' + p.id;
+    const hasParent = willHaveModalParent(modalId);
 
     const html = `
       <form onsubmit="submitVipSpend(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}', ${avail})">
@@ -4559,10 +4693,10 @@
           <label class="form-label">備註 <span class="opt">(選填)</span></label>
           <textarea class="form-control" name="note" placeholder="項目細節、下次建議">${esc(tx?.note || '')}</textarea>
         </div>
-        <button type="submit" class="btn btn-vip btn-block">${tx ? '儲存修改' : '確認扣款'}</button>
+        ${formFooterHtml(tx ? '儲存修改' : '確認扣款', 'btn-vip', hasParent)}
       </form>
     `;
-    openModal(tx ? '編輯 VIP 扣款紀錄' : 'VIP 消費扣款', html);
+    openModal(tx ? '編輯 VIP 扣款紀錄' : 'VIP 消費扣款', html, { modalId });
     updateVipSpendPreview(avail, p.currency);
   };
 
@@ -4642,8 +4776,8 @@
       state.transactions.unshift(data);
       showToast('已記錄 VIP 扣款');
     }
-    closeModal();
     saveState();
+    finishModalAction();
   };
 
   /* 4. Top-up Modal (Session Add / VIP Top-up) */
@@ -4651,6 +4785,8 @@
     const p = state.plans.find(x => x.id === planId);
     if (!p) return;
     const tx = editTxId ? state.transactions.find(t => t.id === editTxId) : null;
+    const modalId = tx ? 'tx-edit:' + tx.id : 'topup:' + p.id;
+    const hasParent = willHaveModalParent(modalId);
 
     if (p.mode === 'session') {
       const html = `
@@ -4663,21 +4799,21 @@
             </div>
             <div class="form-group">
               <label class="form-label">增加次數 *</label>
-              <input type="number" step="0.5" min="0.5" class="form-control" name="sessions" required value="${esc(tx?.sessions ?? 1)}">
+              <input type="number" inputmode="decimal" step="0.5" min="0.5" class="form-control" name="sessions" required value="${esc(tx?.sessions ?? 1)}">
             </div>
           </div>
           <div class="form-group">
             <label class="form-label">本次實付金額 (${esc(p.currency)}) <span class="opt">(贈送填 0)</span></label>
-            <input type="number" step="0.01" min="0" class="form-control" name="amount" value="${esc(tx?.amount ?? 0)}">
+            <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="amount" value="${esc(tx?.amount ?? 0)}">
           </div>
           <div class="form-group">
             <label class="form-label">備註 <span class="opt">(選填)</span></label>
             <textarea class="form-control" name="note" placeholder="例如：續購優惠 / 店家贈送">${esc(tx?.note || '')}</textarea>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">${tx ? '儲存修改' : '確認加次／續購'}</button>
+          ${formFooterHtml(tx ? '儲存修改' : '確認加次／續購', 'btn-primary', hasParent)}
         </form>
       `;
-      openModal(tx ? '編輯加次紀錄' : '療程加次／續購', html);
+      openModal(tx ? '編輯加次紀錄' : '療程加次／續購', html, { modalId });
     } else {
       const html = `
         <form onsubmit="submitVipTopup(event, '${esc(p.id)}', '${esc(tx ? tx.id : '')}')">
@@ -4689,21 +4825,21 @@
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">增值實付本金 * (${esc(p.currency)})</label>
-              <input type="number" step="0.01" min="0" class="form-control" name="paidAmount" required value="${esc(tx?.paidAmount ?? '')}">
+              <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="paidAmount" required value="${esc(tx?.paidAmount ?? '')}">
             </div>
             <div class="form-group">
               <label class="form-label">額外贈送金額 (${esc(p.currency)})</label>
-              <input type="number" step="0.01" min="0" class="form-control" name="bonusAmount" value="${esc(tx?.bonusAmount ?? 0)}">
+              <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="bonusAmount" value="${esc(tx?.bonusAmount ?? 0)}">
             </div>
           </div>
           <div class="form-group">
             <label class="form-label">備註 <span class="opt">(選填)</span></label>
             <textarea class="form-control" name="note" placeholder="例如：週年慶充一萬送二千">${esc(tx?.note || '')}</textarea>
           </div>
-          <button type="submit" class="btn btn-vip btn-block">${tx ? '儲存修改' : '確認增值'}</button>
+          ${formFooterHtml(tx ? '儲存修改' : '確認增值', 'btn-vip', hasParent)}
         </form>
       `;
-      openModal(tx ? '編輯增值紀錄' : 'VIP 增值', html);
+      openModal(tx ? '編輯增值紀錄' : 'VIP 增值', html, { modalId });
     }
   };
 
@@ -4728,8 +4864,8 @@
       state.transactions.unshift(data);
       showToast(`已增加 ${fmtNum(data.sessions)} 次`);
     }
-    closeModal();
     saveState();
+    finishModalAction();
   };
 
   window.submitVipTopup = function(e, planId, editTxId) {
@@ -4753,14 +4889,17 @@
       state.transactions.unshift(data);
       showToast('VIP 增值已入帳');
     }
-    closeModal();
     saveState();
+    finishModalAction();
   };
 
   /* 5. Plan Detail Modal */
-  window.openPlanDetailModal = function(planId) {
+  window.openPlanDetailModal = function(planId, opts = {}) {
     const p = state.plans.find(x => x.id === planId);
-    if (!p) return;
+    if (!p) {
+      closeModal();
+      return;
+    }
     const m = computePlanMetrics(p);
     const txs = [...m.txs].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
 
@@ -4809,7 +4948,11 @@
         ? `<div style="text-align:center;color:var(--text-light);padding:18px 0;font-size:13px;">尚未有任何使用或增值紀錄</div>`
         : txs.map(tx => renderTxItem(tx, true)).join('')}
     `;
-    openModal(p.name, html);
+    openModal(p.name, html, {
+      modalId: 'plan-detail:' + planId,
+      reopen: () => openPlanDetailModal(planId, { replace: true, fromPop: true }),
+      ...opts
+    });
   };
 
   window.editTx = function(txId) {
@@ -4834,6 +4977,14 @@
     state.plans = snap.plans;
     state.transactions = snap.transactions;
     saveState();
+    if (isModalOpen() && currentModalMeta?.id?.startsWith('plan-detail:')) {
+      const pid = currentModalMeta.id.slice('plan-detail:'.length);
+      if (state.plans.some(p => p.id === pid) && typeof currentModalMeta.reopen === 'function') {
+        currentModalMeta.reopen();
+      } else {
+        closeModal();
+      }
+    }
     showToast('已復原刪除');
   }
 
@@ -4865,7 +5016,13 @@
     }
     state.transactions = state.transactions.filter(t => t.id !== txId);
     saveState();
-    if (document.getElementById('modalBackdrop').classList.contains('open')) closeModal();
+    if (isModalOpen()) {
+      if (currentModalMeta?.id?.startsWith('plan-detail:') && typeof currentModalMeta.reopen === 'function') {
+        currentModalMeta.reopen();
+      } else {
+        closeModal();
+      }
+    }
     showToast('已刪除並回補數額', { actionLabel: '復原', onAction: () => restoreDataSnapshot(snap), duration: 5000 });
   };
 
@@ -5284,7 +5441,7 @@
   }
   window.pullFromCloud = pullFromCloud;
 
-  window.openCloudModal = function() {
+  window.openCloudModal = function(opts = {}) {
     const conflictBlock = (currentUser && syncStatus === 'conflict' && cloudConflictData) ? `
       <div class="alert-box" style="margin-bottom:12px;">
         <div class="alert-icon">⚠️</div>
@@ -5345,7 +5502,11 @@
         <button type="button" class="btn btn-outline" onclick="triggerImport()">匯入 JSON 檔案</button>
       </div>
     `;
-    openModal('Google 帳號雲端同步', html);
+    openModal('Google 帳號雲端同步', html, {
+      modalId: 'cloud',
+      reopen: () => openCloudModal({ replace: true, fromPop: true }),
+      ...opts
+    });
   };
 
   /* Backup Export / Import (Mobile Share API friendly) */
@@ -5521,8 +5682,41 @@
       closeConfirm(false);
       return;
     }
-    const modalOpen = document.getElementById('modalBackdrop')?.classList.contains('open');
-    if (modalOpen) requestCloseModal();
+    if (isModalOpen()) {
+      if (modalStack.length > 0) requestModalBack();
+      else requestCloseModal();
+    }
+  });
+
+  window.addEventListener('popstate', (e) => {
+    const confirmOpen = document.getElementById('confirmBackdrop')?.classList.contains('open');
+    if (confirmOpen) {
+      closeConfirm(false);
+      if (isModalOpen() && window.history?.pushState) {
+        try { history.pushState({ appNav: true, tab: activeTab, modalDepth: modalStack.length + 1 }, ''); } catch {}
+      }
+      return;
+    }
+    if (isModalOpen()) {
+      if (modalFormDirty) {
+        if (window.history?.pushState) {
+          try { history.pushState({ appNav: true, tab: activeTab, modalDepth: modalStack.length + 1 }, ''); } catch {}
+        }
+        if (modalStack.length > 0) requestModalBack();
+        else requestCloseModal();
+        return;
+      }
+      if (modalStack.length > 0) {
+        requestModalBack();
+      } else {
+        closeModal();
+      }
+      return;
+    }
+    const targetTab = e.state?.tab;
+    if (targetTab && targetTab !== activeTab && document.getElementById(`tab-${targetTab}`)) {
+      switchTab(targetTab, true);
+    }
   });
 
   window.updateFxRate = function(cur, val) {
@@ -5607,6 +5801,9 @@
   });
 
   /* Init */
+  if (window.history?.replaceState) {
+    try { history.replaceState({ appNav: true, tab: activeTab, modalDepth: 0 }, ''); } catch {}
+  }
   renderAll();
   initCloudOnLoad();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
